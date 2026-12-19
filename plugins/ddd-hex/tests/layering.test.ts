@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const tool = join(import.meta.dir, "..", "tools", "aidlc-sensor-layering.ts");
@@ -101,11 +103,11 @@ describe("layering sensor on one file", () => {
   it("reads grouped, aliased, blank and dot Go imports", () => {
     const r = check("violations/domain/forms.go");
     expect(r.result.pass).toBe(false);
-    expect(lines(r)).toEqual([5, 6, 7]);
+    expect(lines(r)).toEqual([4, 5, 6]);
     expect(imports(r)).toEqual([
+      "example.com/shop/internal/application/dot",
       "example.com/shop/internal/application/place",
       "example.com/shop/internal/infrastructure/driver",
-      "example.com/shop/internal/application/dot",
     ]);
   });
 
@@ -177,11 +179,24 @@ describe("layering sensor on one file", () => {
 });
 
 describe("layering sensor over a root", () => {
-  it("exits 0 over a clean tree and skips vendor, node_modules and hidden directories", () => {
+  it("exits 0 over a clean tree and skips vendor and hidden directories", () => {
     const r = run("--root", join(fixtures, "clean"));
     expect(r.status).toBe(0);
     expect(r.result.pass).toBe(true);
     expect(r.result.findings_count).toBe(0);
+  });
+
+  it("skips node_modules", () => {
+    const dir = mkdtempSync(join(tmpdir(), "layering-"));
+    try {
+      mkdirSync(join(dir, "node_modules", "domain"), { recursive: true });
+      writeFileSync(join(dir, "node_modules", "domain", "bad.ts"), 'import { Db } from "../infrastructure/db";\n');
+      const r = run("--root", dir);
+      expect(r.status).toBe(0);
+      expect(r.result.findings_count).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("exits 1 over a tree with one planted violation and reports exactly that finding", () => {
