@@ -9,7 +9,9 @@
     "contributes": {
       "overlays": "contributions/",
       "knowledge": "knowledge/",
-      "memory": "memory/"
+      "memory": "memory/",
+      "sensors": "sensors/",
+      "tools": "tools/"
     }
   }
 }
