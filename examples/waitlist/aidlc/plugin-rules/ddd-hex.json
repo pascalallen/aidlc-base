@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "level": "org",
+  "files": {
+    "org.md": "c648ae6b1230e89d2e33f7bf53b293e5b92f43996bb4d8200ec40efc0d382ac8",
+    "phases/inception.md": "605e6e66dd64aebd90f978f2c47823514238d449461aa8464f89772b390e0f5b",
+    "phases/construction.md": "9dfc752d988ffad1a0928e43790926eb821c6893d3aadacbf6c0311e1b3f23c5"
+  }
+}

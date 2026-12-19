@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "plugin": "waitlist-factory",
+  "knowledge": [
+    "aidlc-developer-agent/waitlist-factory-stack-guide.md",
+    "aidlc-shared/waitlist-factory-glossary.md"
+  ]
+}

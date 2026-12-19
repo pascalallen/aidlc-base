@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "templates": {
+    "templates/ddd-hex-context-map.md": {
+      "sha256": "d3a3a86b77d6818a8a4dbdddb8ce9e1e66cf6737d3dfa3b0c86ec47b4132b6cc",
+      "kept": []
+    },
+    "templates/ddd-hex-domain-model.md": {
+      "sha256": "095adc5db3f79b5e35b04064591a01c05eb37202506a8dc4ceb89a7e76d4eb8e",
+      "kept": []
+    },
+    "templates/ddd-hex-ports-and-adapters.md": {
+      "sha256": "85d6de59b3b9a6f38596e32e13a34812d0f68ba0e45d58e732b5f6daa72b175d",
+      "kept": []
+    }
+  }
+}

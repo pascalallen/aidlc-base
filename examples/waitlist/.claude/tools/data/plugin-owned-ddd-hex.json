@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "name": "ddd-hex",
+  "files": [
+    {
+      "path": ".claude/knowledge/aidlc-architect-agent/ddd-hex-aggregate-design.md",
+      "sha256": "sha256:eb7e40738f8a4c43c39f65f721013d4c9ff7895dec473a5c76e7869373d955da"
+    },
+    {
+      "path": ".claude/knowledge/aidlc-architect-agent/ddd-hex-ports-and-adapters.md",
+      "sha256": "sha256:d1b4900666380bfe2c78f6618e80f67374e02199bbea0d4e9ceb63fb5e05827a"
+    },
+    {
+      "path": ".claude/knowledge/aidlc-architect-agent/ddd-hex-strategic-design.md",
+      "sha256": "sha256:e336df4a6e10951c86dbd0ec5f96185684775a442f25f0f17dcde5033f99e61f"
+    },
+    {
+      "path": ".claude/knowledge/aidlc-architect-agent/ddd-hex-worked-example.md",
+      "sha256": "sha256:aeac22c605964f7d2444fa62dcd1646960d3c9c4ad8389c34a7b2fcefdc348b3"
+    },
+    {
+      "path": ".claude/knowledge/aidlc-developer-agent/ddd-hex-cqrs.md",
+      "sha256": "sha256:30f9d10551b10e0edc0c74e6b6bf47b79f58af22df770860b7d2fae9a4435735"
+    },
+    {
+      "path": ".claude/knowledge/aidlc-developer-agent/ddd-hex-layering.md",
+      "sha256": "sha256:b2f943a0e32659ac3c73d19218c34ba3c9f95254156c5c1a4f1f021dba9455be"
+    },
+    {
+      "path": ".claude/sensors/aidlc-layering.md",
+      "sha256": "sha256:dca9a3b75d9af7d6a84384a2e6548c77f52567da9183844bb19a757457c3cdfb"
+    },
+    {
+      "path": ".claude/tools/aidlc-sensor-layering.ts",
+      "sha256": "sha256:233fb33ab48d2b70343c960af0ee630b91565e9b9dc2ed54626093a6847071ae"
+    }
+  ]
+}
