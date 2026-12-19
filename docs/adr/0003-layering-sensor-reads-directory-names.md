@@ -11,6 +11,8 @@ The Base states a dependency direction, and a Sensor checks it. The layering sen
 
 - A layer the project does not name by these three directory names is invisible to the sensor. A project with other names gets no findings, and Build and Test reports that no layers were found instead of a pass.
 - An import alias or path mapping that hides a layer name (`@infra/db` mapped to the infrastructure directory) is missed. A segment equal to a layer name that is not a layer of this project (a vendored package with an `infrastructure` directory) is a false finding.
-- A project directory that itself sits under a directory named for a layer makes its unlayered files look layered.
-- A TypeScript regular-expression literal containing a quote, or a template literal with a nested template inside `${}`, can hide an import that follows it. Imports in comments, and in strings and Go raw strings, are ignored.
+- Layers are read only from the path below the project directory (the working directory in sensor mode, the `--root` in scan mode), so a project that sits under a directory named for a layer is not misjudged; a file outside that directory is not checked.
+- A relative import is judged only on the path segments beyond the directory it shares with the importing file.
+- A TypeScript regular-expression literal containing a quote can hide an import that follows it. Imports in comments, in strings and in Go raw strings are ignored; imports inside a template literal's `${}` are read.
+- A tree with no layer directories is reported as not checked (`layered_files: 0`, exit 1 in scan mode), never as a pass.
 - Another language is one entry in the tool's extractor table; no other change is needed.

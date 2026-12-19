@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { posix } from "node:path";
 
 type Layer = "domain" | "application" | "infrastructure";
@@ -22,7 +22,6 @@ interface Scanned {
 
 interface Language {
   rawBacktick: boolean;
-  relative: boolean;
   extract: (scanned: Scanned) => Specifier[];
 }
 
@@ -76,8 +75,8 @@ const extractEcma = (scanned: Scanned): Specifier[] => {
   return found.sort((a, b) => a.at - b.at).map((f) => f.spec);
 };
 
-const GO: Language = { rawBacktick: true, relative: false, extract: extractGo };
-const ECMA: Language = { rawBacktick: false, relative: true, extract: extractEcma };
+const GO: Language = { rawBacktick: true, extract: extractGo };
+const ECMA: Language = { rawBacktick: false, extract: extractEcma };
 
 const LANGUAGES: Record<string, Language> = {
   ".go": GO,
@@ -97,54 +96,87 @@ function scan(source: string, language: Language): Scanned {
   let line = 1;
   let i = 0;
   const n = source.length;
-  while (i < n) {
-    const c = source[i];
-    const next = source[i + 1];
-    if (c === "/" && next === "/") {
-      while (i < n && source[i] !== "\n") i++;
-      continue;
-    }
-    if (c === "/" && next === "*") {
-      i += 2;
-      while (i < n && !(source[i] === "*" && source[i + 1] === "/")) {
-        if (source[i] === "\n") {
-          line++;
-          code += "\n";
-        }
+
+  const newline = (): void => {
+    line++;
+    code += "\n";
+  };
+
+  const quoted = (quote: string): void => {
+    const startLine = line;
+    const raw = quote === "`" && language.rawBacktick;
+    const template = quote === "`" && !raw;
+    const multiline = quote === "`";
+    let value = "";
+    i++;
+    while (i < n && source[i] !== quote) {
+      const ch = source[i];
+      if (ch === "\n") {
+        if (!multiline) break;
+        newline();
+        value += ch;
         i++;
+        continue;
       }
-      i += 2;
-      code += " ";
-      continue;
-    }
-    if (c === '"' || c === "'" || c === "`") {
-      const startLine = line;
-      const raw = c === "`" && language.rawBacktick;
-      const multiline = c === "`";
-      let value = "";
-      i++;
-      while (i < n && source[i] !== c) {
-        if (source[i] === "\n") {
-          if (!multiline) break;
-          line++;
-          code += "\n";
-        }
-        if (source[i] === "\\" && !raw && i + 1 < n) {
-          value += source[i];
-          i++;
-        }
+      if (ch === "\\" && !raw && i + 1 < n) {
+        value += ch;
+        i++;
+        if (source[i] === "\n") newline();
         value += source[i];
         i++;
+        continue;
       }
-      if (source[i] === c) i++;
-      strings.push({ value, line: startLine });
-      code += `"${strings.length - 1}"`;
-      continue;
+      if (template && ch === "$" && source[i + 1] === "{") {
+        i += 2;
+        region(true);
+        continue;
+      }
+      value += ch;
+      i++;
     }
-    if (c === "\n") line++;
-    code += c;
-    i++;
-  }
+    if (source[i] === quote) i++;
+    strings.push({ value, line: startLine });
+    code += `"${strings.length - 1}"`;
+  };
+
+  const region = (nested: boolean): void => {
+    let depth = 0;
+    while (i < n) {
+      const c = source[i];
+      const next = source[i + 1];
+      if (c === "/" && next === "/") {
+        while (i < n && source[i] !== "\n") i++;
+        continue;
+      }
+      if (c === "/" && next === "*") {
+        i += 2;
+        while (i < n && !(source[i] === "*" && source[i + 1] === "/")) {
+          if (source[i] === "\n") newline();
+          i++;
+        }
+        i += 2;
+        code += " ";
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") {
+        quoted(c);
+        continue;
+      }
+      if (nested && c === "{") depth++;
+      if (nested && c === "}") {
+        if (depth === 0) {
+          i++;
+          return;
+        }
+        depth--;
+      }
+      if (c === "\n") newline();
+      else code += c;
+      i++;
+    }
+  };
+
+  region(false);
   return { code, strings };
 }
 
@@ -156,8 +188,8 @@ const extensionOf = (file: string): string => {
 
 const normalize = (path: string): string => path.replace(/\\/g, "/");
 
-export function layerOf(file: string): Layer | null {
-  const segments = normalize(file).split("/");
+export function layerOf(relative: string): Layer | null {
+  const segments = normalize(relative).split("/");
   segments.pop();
   for (let i = segments.length - 1; i >= 0; i--) {
     const hit = LAYERS.find((layer) => layer === segments[i]);
@@ -166,26 +198,46 @@ export function layerOf(file: string): Layer | null {
   return null;
 }
 
-const resolveSpecifier = (file: string, spec: string, relative: boolean): string => {
-  if (relative && (spec === "." || spec === ".." || spec.startsWith("./") || spec.startsWith("../"))) {
-    return posix.normalize(posix.join(posix.dirname(normalize(file)), spec));
-  }
-  return spec;
+const judgedSegments = (relative: string, spec: string): string[] => {
+  const isRelative = spec === "." || spec === ".." || spec.startsWith("./") || spec.startsWith("../");
+  if (!isRelative) return spec.split("/");
+  const directory = posix.dirname(relative).split("/");
+  const target = posix.normalize(posix.join(posix.dirname(relative), spec)).split("/");
+  let shared = 0;
+  while (shared < directory.length && shared < target.length && directory[shared] === target[shared]) shared++;
+  return target.slice(shared);
 };
 
-export function checkSource(file: string, source: string): Finding[] {
+const canonical = (path: string): string => {
+  try {
+    return normalize(realpathSync(path));
+  } catch {
+    return normalize(path);
+  }
+};
+
+export interface Checked {
+  layered: boolean;
+  findings: Finding[];
+}
+
+export function checkSource(file: string, source: string, root: string): Checked {
+  const relative = posix.relative(canonical(root), canonical(file));
   const language = LANGUAGES[extensionOf(file)];
-  const layer = layerOf(file);
-  if (!language || !layer || FORBIDDEN[layer].length === 0) return [];
+  if (!language || relative.startsWith("../")) {
+    return { layered: false, findings: [] };
+  }
+  const layer = layerOf(relative);
+  if (!layer) return { layered: false, findings: [] };
   const findings: Finding[] = [];
   for (const spec of language.extract(scan(source, language))) {
-    const segments = resolveSpecifier(file, spec.value, language.relative).split("/");
+    const segments = judgedSegments(relative, spec.value);
     const broken = FORBIDDEN[layer].find((target) => segments.includes(target));
     if (broken) {
       findings.push({ file, line: spec.line, import: spec.value, rule: `${layer} must not import ${broken}` });
     }
   }
-  return findings;
+  return { layered: true, findings };
 }
 
 function walk(dir: string, out: string[]): void {
@@ -216,10 +268,10 @@ const fail = (message: string): void => {
   process.exitCode = 1;
 };
 
-const report = (findings: Finding[]): void => {
-  process.stdout.write(
-    `${JSON.stringify({ pass: findings.length === 0, findings_count: findings.length, findings })}\n`,
-  );
+const report = (findings: Finding[], layered: number, reason?: string): void => {
+  const pass = findings.length === 0 && reason === undefined;
+  const result = { pass, findings_count: findings.length, layered_files: layered, ...(reason ? { reason } : {}), findings };
+  process.stdout.write(`${JSON.stringify(result)}\n`);
 };
 
 export function main(argv: string[]): void {
@@ -231,9 +283,12 @@ export function main(argv: string[]): void {
     }
     const files: string[] = [];
     walk(flags.root, files);
-    const findings = files.flatMap((file) => checkSource(file, readFileSync(file, "utf-8")));
-    report(findings);
-    if (findings.length > 0) process.exitCode = 1;
+    const checked = files.map((file) => checkSource(file, readFileSync(file, "utf-8"), flags.root as string));
+    const findings = checked.flatMap((c) => c.findings);
+    const layered = checked.filter((c) => c.layered).length;
+    const reason = layered === 0 ? "no layer directories (domain, application, infrastructure) were found under the root" : undefined;
+    report(findings, layered, reason);
+    if (findings.length > 0 || reason !== undefined) process.exitCode = 1;
     return;
   }
   if (!flags.filePath) {
@@ -241,10 +296,11 @@ export function main(argv: string[]): void {
     return;
   }
   if (!existsSync(flags.filePath) || !statSync(flags.filePath).isFile()) {
-    report([]);
+    report([], 0);
     return;
   }
-  report(checkSource(flags.filePath, readFileSync(flags.filePath, "utf-8")));
+  const checked = checkSource(flags.filePath, readFileSync(flags.filePath, "utf-8"), process.cwd());
+  report(checked.findings, checked.layered ? 1 : 0);
 }
 
 if (import.meta.main) main(process.argv.slice(2));

@@ -12,6 +12,8 @@ input_schema:
 output_schema:
   pass: boolean
   findings_count: integer
+  layered_files: integer
+  reason: string
   findings:
     - file: string
       line: number
@@ -22,9 +24,9 @@ timeout_seconds: 30
 
 # layering sensor (ddd-hex)
 
-ADVISORY. Reads one source file, takes its layer from the nearest path segment named `domain`, `application` or `infrastructure`, and reports every import that breaks the dependency direction: infrastructure may import application and domain, application may import domain, domain imports neither. Relative imports are resolved against the file's directory before the import is judged. A file in no layer, or in a language it does not read, passes through.
+ADVISORY. Reads one source file, takes its layer from the nearest directory named `domain`, `application` or `infrastructure` below the project directory (a file outside it passes through), and reports every import that breaks the dependency direction: infrastructure may import application and domain, application may import domain, domain imports neither. A relative import is resolved against the file's directory and judged on the path segments beyond the directory it shares with the file. A file in no layer, or in a language it does not read, passes through.
 
-Each finding names the file, the line, the import and the rule broken. The same tool scans a whole tree with `--root <dir>`, which the Build and Test stage runs as the layering check and which exits 1 on any finding.
+Each finding names the file, the line, the import and the rule broken. The same tool scans a whole tree with `--root <dir>`, which the Build and Test stage runs as the layering check. It exits 1 on any finding, and also when the tree has no layer directories: the result then has `pass: false`, no findings, `layered_files: 0` and a `reason`, so a tree with nothing to check never reads as a pass. Every result carries `layered_files`, the count of files that were in a layer and were checked.
 
 Layers are inferred from directory names and imports are judged as text. See ADR 0003 for what that gives up.
 

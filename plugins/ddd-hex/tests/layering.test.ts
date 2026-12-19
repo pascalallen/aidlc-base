@@ -18,17 +18,19 @@ interface Run {
   status: number | null;
   stdout: string;
   stderr: string;
-  result: { pass: boolean; findings_count: number; findings: Finding[] };
+  result: { pass: boolean; findings_count: number; layered_files: number; reason?: string; findings: Finding[] };
 }
 
-function run(...args: string[]): Run {
-  const spawned = spawnSync(process.execPath, [tool, ...args], { encoding: "utf-8" });
+function runIn(cwd: string, ...args: string[]): Run {
+  const spawned = spawnSync(process.execPath, [tool, ...args], { encoding: "utf-8", cwd });
   const stdout = spawned.stdout ?? "";
-  let result: Run["result"] = { pass: false, findings_count: -1, findings: [] };
+  let result: Run["result"] = { pass: false, findings_count: -1, layered_files: -1, findings: [] };
   const line = stdout.trim();
   if (line) result = JSON.parse(line);
   return { status: spawned.status, stdout, stderr: spawned.stderr ?? "", result };
 }
+
+const run = (...args: string[]): Run => runIn(fixtures, ...args);
 
 const check = (relative: string): Run => run("--stage", "code-generation", "--file-path", join(fixtures, relative));
 
@@ -150,6 +152,96 @@ describe("layering sensor on one file", () => {
     expect(r.result.findings_count).toBe(0);
   });
 
+  it("does not read the directories above the root as layers", () => {
+    const dir = mkdtempSync(join(tmpdir(), "layering-"));
+    try {
+      const project = join(dir, "application", "shop");
+      mkdirSync(join(project, "src", "domain"), { recursive: true });
+      const file = join(project, "src", "domain", "order.ts");
+      writeFileSync(file, 'import { Money } from "./money";\nimport { Sku } from "../domain/sku";\n');
+      const r = runIn(project, "--file-path", file);
+      expect(r.result.pass).toBe(true);
+      expect(r.result.findings_count).toBe(0);
+      expect(r.result.layered_files).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("passes through a file outside the root", () => {
+    const dir = mkdtempSync(join(tmpdir(), "layering-"));
+    try {
+      mkdirSync(join(dir, "domain"), { recursive: true });
+      const file = join(dir, "domain", "bad.ts");
+      writeFileSync(file, 'import { Db } from "../infrastructure/db";\n');
+      const r = runIn(fixtures, "--file-path", file);
+      expect(r.result.pass).toBe(true);
+      expect(r.result.layered_files).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("resolves a relative import that climbs and returns before judging it", () => {
+    const r = check("resolution/domain/sub/detour_up.ts");
+    expect(r.result.pass).toBe(true);
+  });
+
+  it("counts lines across a block comment", () => {
+    expect(lines(check("violations/domain/blockline.ts"))).toEqual([3]);
+  });
+
+  it("counts lines across a multi-line template", () => {
+    expect(lines(check("violations/domain/multiline.ts"))).toEqual([3]);
+  });
+
+  it("keeps reading a template placeholder that holds braces", () => {
+    expect(lines(check("violations/domain/nestedbraces.ts"))).toEqual([1]);
+    expect(lines(check("violations/domain/bracesafter.ts"))).toEqual([1]);
+  });
+
+  it("treats a Go raw string as having no escapes and no placeholders", () => {
+    const r = check("violations/domain/rawstrings.go");
+    expect(lines(r)).toEqual([6]);
+  });
+
+  it("does not judge a sibling import by the layer directories around the file", () => {
+    const r = check("nested/infrastructure/domain/sibling.ts");
+    expect(r.result.pass).toBe(true);
+    expect(r.result.findings_count).toBe(0);
+  });
+
+  it("catches a climb into another context's infrastructure", () => {
+    const r = check("contexts/orders/domain/cross.ts");
+    expect(r.result.pass).toBe(false);
+    expect(imports(r)).toEqual(["../../billing/infrastructure/db"]);
+  });
+
+  it("is not fooled by an escaped quote before an import on the same line", () => {
+    const r = check("violations/domain/escape.ts");
+    expect(lines(r)).toEqual([1]);
+  });
+
+  it("is not swallowed by an unterminated apostrophe in JSX text", () => {
+    const r = check("violations/domain/apostrophe.tsx");
+    expect(lines(r)).toEqual([2]);
+  });
+
+  it("counts the line after a string continued with a backslash", () => {
+    const r = check("violations/domain/continuation.ts");
+    expect(lines(r)).toEqual([3]);
+  });
+
+  it("reads imports inside a template placeholder and ignores import text in template text", () => {
+    const r = check("violations/domain/template.ts");
+    expect(lines(r)).toEqual([1, 2]);
+    expect(imports(r)).toEqual(["../infrastructure/db", "../application/x"]);
+  });
+
+  it("reports how many layered files it checked", () => {
+    expect(check("clean/domain/order.go").result.layered_files).toBe(1);
+  });
+
   it("passes through a file outside any layer", () => {
     const r = check("clean/other/util.go");
     expect(r.status).toBe(0);
@@ -186,9 +278,24 @@ describe("layering sensor over a root", () => {
     expect(r.result.findings_count).toBe(0);
   });
 
+  it("counts the layered files it checked in a clean tree", () => {
+    expect(run("--root", join(fixtures, "clean")).result.layered_files).toBe(8);
+  });
+
+  it("does not report a tree with no layer directories as a pass", () => {
+    const r = run("--root", join(fixtures, "unlayered"));
+    expect(r.status).toBe(1);
+    expect(r.result.pass).toBe(false);
+    expect(r.result.findings_count).toBe(0);
+    expect(r.result.layered_files).toBe(0);
+    expect(r.result.reason).toContain("no layer directories");
+  });
+
   it("skips node_modules", () => {
     const dir = mkdtempSync(join(tmpdir(), "layering-"));
     try {
+      mkdirSync(join(dir, "domain"), { recursive: true });
+      writeFileSync(join(dir, "domain", "ok.ts"), "export const ok = 1;\n");
       mkdirSync(join(dir, "node_modules", "domain"), { recursive: true });
       writeFileSync(join(dir, "node_modules", "domain", "bad.ts"), 'import { Db } from "../infrastructure/db";\n');
       const r = run("--root", dir);
@@ -214,7 +321,7 @@ describe("layering sensor over a root", () => {
     const r = run("--root", join(fixtures, "violations"));
     expect(r.status).toBe(1);
     expect(r.result.findings_count).toBe(r.result.findings.length);
-    expect(r.result.findings_count).toBe(1 + 1 + 1 + 3 + 6 + 1 + 1);
+    expect(r.result.findings_count).toBe(1 + 1 + 1 + 3 + 6 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 1);
     const files = r.result.findings.map((f) => f.file);
     expect(files).toEqual([...files].sort());
   });
@@ -237,7 +344,7 @@ describe("layering sensor argv contract", () => {
 
   it("does not run when imported and parses the argv it is given", () => {
     const probe = `import { main } from ${JSON.stringify(tool)}; main(["--file-path", ${JSON.stringify(join(fixtures, "violations/domain/climb.ts"))}]);`;
-    const spawned = spawnSync(process.execPath, ["-e", probe, "ignored", "--root", "nowhere"], { encoding: "utf-8" });
+    const spawned = spawnSync(process.execPath, ["-e", probe, "ignored", "--root", "nowhere"], { encoding: "utf-8", cwd: fixtures });
     expect(spawned.status).toBe(0);
     const result = JSON.parse(spawned.stdout.trim());
     expect(result.pass).toBe(false);

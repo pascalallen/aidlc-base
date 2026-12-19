@@ -20,7 +20,7 @@ It also ships:
 
 - `memory/rules.md`, organisation-level rules for layers, the domain, the application, infrastructure, the ubiquitous language and decisions, and `memory/phases/` rules for Inception and Construction.
 - `memory/templates/` for its three artifacts; the engine's `required-sections` sensor checks their `##` sections at the gate (advisory).
-- `tools/aidlc-sensor-layering.ts` and `sensors/aidlc-layering.md`: the layering Sensor. It reads Go and TypeScript/JavaScript imports, infers layers from directory names (ADR 0003) and, with `--root <dir>`, scans a tree and exits 1 on any finding. Its tests run with `bun test plugins`.
+- `tools/aidlc-sensor-layering.ts` and `sensors/aidlc-layering.md`: the layering Sensor. It reads Go and TypeScript/JavaScript imports, infers layers from directory names (ADR 0003) and, with `--root <dir>`, scans a tree and exits 1 on any finding or when it finds no layer directories. Its tests run with `bun test plugins`.
 - `knowledge/aidlc-architect-agent/` and `knowledge/aidlc-developer-agent/`: strategic design, aggregate design, ports and adapters, CQRS without event sourcing, layering, and a worked example. They add to the engine's own `ddd-patterns.md` and do not restate it.
 
 ## Compose it
