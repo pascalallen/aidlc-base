@@ -1,0 +1,42 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "schedule:weekly"],
+  "ignorePaths": ["**/.claude/**", "**/aidlc/**", "**/tests/fixtures/**"],
+  "postUpdateOptions": ["gomodTidy"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The AI-DLC engine release the plugins are built and checked against",
+      "managerFilePatterns": ["/(^|/)\\.engine-version$/"],
+      "matchStrings": ["^(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s*$"],
+      "depNameTemplate": "awslabs/aidlc-workflows",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The engine version shown in the README badge",
+      "managerFilePatterns": ["/^README\\.md$/"],
+      "matchStrings": ["Engine (?<currentValue>\\d+\\.\\d+\\.\\d+)\\]\\(https://img\\.shields\\.io/badge/engine-\\d+\\.\\d+\\.\\d+-"],
+      "depNameTemplate": "awslabs/aidlc-workflows",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The zizmor release the workflow audit runs",
+      "managerFilePatterns": ["/^\\.github/workflows/zizmor\\.yml$/"],
+      "matchStrings": ["\\n\\s+version: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\n"],
+      "depNameTemplate": "zizmorcore/zizmor",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One pull request for the engine, so the pin and the badge move together",
+      "matchPackageNames": ["awslabs/aidlc-workflows"],
+      "groupName": "AI-DLC engine"
+    }
+  ]
+}
