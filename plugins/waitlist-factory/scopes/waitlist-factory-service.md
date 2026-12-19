@@ -12,11 +12,11 @@ runner: true
 
 # waitlist-factory-service scope
 
-The default Scope for building the waitlist service. It runs the stages that design and build one small Go service: requirements, domain design, Units, functional design, NFR requirements and design, code generation, and build and test. Ideation and Operation are skipped because the Intent arrives already framed and this Scope does not deploy the service.
+The default Scope for building the waitlist service. It runs the stages that design and build one small Go service: requirements, domain design, Units, delivery planning, functional design, NFR requirements and design, code generation, and build and test. Ideation and Operation are skipped because the Intent arrives already framed and this Scope does not deploy the service.
 
 ## Membership
 
-Initialization, requirements analysis, domain design, units generation, functional design, NFR requirements, NFR design, code generation, and build and test run. Every other stage is skipped.
+Initialization, requirements analysis, domain design, units generation, delivery planning, functional design, NFR requirements, NFR design, code generation, and build and test run. Every other stage is skipped.
 
 ## Testing
 

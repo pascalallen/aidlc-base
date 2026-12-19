@@ -18,6 +18,6 @@ Put these commands in `build-instructions.md` as the service's gate, run them fr
 - `gofmt -l .` prints nothing.
 - `go vet ./...`
 - `go build ./...`
-- `go generate ./...` leaves `git diff --exit-code` clean, so `wire_gen.go` is current.
+- `go run -mod=mod github.com/google/wire/cmd/wire diff ./...` exits 0, so `wire_gen.go` matches what Wire generates; exit 1 means it is stale or missing.
 - `go test -race -cover ./...`
 - `go run golang.org/x/vuln/cmd/govulncheck@latest ./...`
