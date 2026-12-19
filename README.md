@@ -119,7 +119,11 @@ bin/
 
 `bin/verify` is the only gate, and CI runs the same script. It checks that the installed engine is the pinned version, then validates and composes every plugin, Base first. Composing fails on any dropped contribution or a second pass that changes anything. After that it runs the plugin tests and the Demo's Go checks: gofmt, vet, build, race tests and govulncheck.
 
+`bin/verify` also fails when the installed engine, or a Base checkout, is outside the range a plugin declares.
+
 A scheduled job runs `bin/verify` every Monday against the newest engine release, so a change in the engine shows up here before it breaks a project.
+
+Versions stay current through [Renovate](renovate.json): it opens pull requests for the engine pin (with the README badge), Bun, the GitHub Actions, which are pinned to commit SHAs, and the Demo's Go modules, and CI runs the full gate on each. [zizmor](https://docs.zizmor.sh/) audits the workflows on every push and pull request.
 
 ## Further reading
 
