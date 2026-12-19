@@ -1,0 +1,15 @@
+{
+  "name": "ddd-hex",
+  "version": "0.1.0",
+  "description": "Domain-Driven Design, hexagonal architecture and CQRS standards for every AI-DLC stage that designs or builds a Unit",
+  "author": { "name": "Pascal Allen" },
+  "dependencies": ["core@>=2.12.0 <3.0.0"],
+  "aidlc": {
+    "rulesLevel": "org",
+    "contributes": {
+      "overlays": "contributions/",
+      "knowledge": "knowledge/",
+      "memory": "memory/"
+    }
+  }
+}
