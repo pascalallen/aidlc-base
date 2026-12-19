@@ -1,0 +1,16 @@
+{
+  "name": "waitlist-factory",
+  "version": "0.1.0",
+  "description": "Factory for a small waitlist service: its Go stack, vocabulary and default Scope, built on the ddd-hex Base",
+  "author": { "name": "Pascal Allen" },
+  "dependencies": ["core@>=2.12.0 <3.0.0", "ddd-hex@^0.1.0"],
+  "aidlc": {
+    "rulesLevel": "project",
+    "contributes": {
+      "overlays": "contributions/",
+      "scopes": "scopes/",
+      "knowledge": "knowledge/",
+      "memory": "memory/"
+    }
+  }
+}

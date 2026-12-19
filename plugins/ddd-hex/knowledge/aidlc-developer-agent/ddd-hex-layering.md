@@ -17,7 +17,7 @@ The layer of a file is visible in its path through a `domain`, `application` or 
 ## Signatures
 
 - Domain and application signatures use domain types, plain values and the language's standard types. A request object, a row, a client or a framework context never appears in them.
-- A handler receives its ports through its constructor and its command or query as its argument.
+- A handler receives its ports when it is built, by constructor or by wiring, never by looking them up, and its command or query as its argument.
 - The current time and new identities reach the domain as arguments, supplied by a clock port and an identity port in the application layer.
 - Failures are typed values or error types declared in the domain or application layer, and an adapter maps them to its own format.
 
