@@ -17,7 +17,7 @@ The method comes from the [AI-DLC method definition](https://prod.d13rzhkk8cj2z0
 | Logical Design | The Domain Design extended with the architectural patterns that meet the non-functional requirements | `nfr-requirements` then `nfr-design`, which writes the `*-design` artifacts and `logical-components`. `core/aidlc-common/stages/construction/nfr-design.md` | `plugins/ddd-hex/contributions/construction/nfr-design.md`: ports and adapters, command and query sides, and an ADR per pattern |
 | Deployment Unit | Code, configuration and infrastructure as code, tested, deployable as one | _Inferred:_ `infrastructure-design`, then `code-generation` and `build-and-test` in Construction, then `ci-pipeline` and the Operation stages `deployment-pipeline` and `deployment-execution`. `core/aidlc-common/stages/construction/`, `core/aidlc-common/stages/operation/` | `plugins/ddd-hex/contributions/construction/code-generation.md` and `build-and-test.md`: the plan is laid out by layer and the build fails on an import against the dependency direction. Infrastructure and Operation are out of scope: the Base is about application structure |
 | Persisted context | Every artifact is stored as context memory that later stages read | The intent record directory, the space's `memory/` rules (organisation, team, project, phase), `knowledge/` and the per-repository `codekb/`. `docs/reference/08-rule-system.md`, `docs/reference/10-knowledge-system.md` | `plugins/ddd-hex/memory/rules.md` and `plugins/ddd-hex/memory/phases/` write into that memory; its artifacts are named `ddd-hex-...` |
-| Traceability | Artifacts are linked backward and forward | Nine stages write their own `traceability.json`: `requirements-analysis`, `user-stories`, `domain-design`, `units-generation`, `functional-design`, `nfr-requirements`, `nfr-design`, `infrastructure-design` and `code-generation`; `build-and-test` writes a cross-Unit one. The `traceability` sensor checks that file at the gate and `upstream-coverage` checks that deliverables cite the upstream artifacts a stage declares. `core/sensors/aidlc-traceability.md`, `core/sensors/aidlc-upstream-coverage.md` | Nothing; the engine covers it. `consumes` links tie the Base's artifacts to the stages that read them, and its templates add `##` sections the `required-sections` sensor checks |
+| Traceability | Artifacts are linked backward and forward | Nine stages write their own `traceability.json`: `requirements-analysis`, `user-stories`, `domain-design`, `units-generation`, `functional-design`, `nfr-requirements`, `nfr-design`, `infrastructure-design` and `code-generation`; `build-and-test` writes `cross-unit-traceability.md`. The `traceability` sensor checks that file at the gate and `upstream-coverage` checks that deliverables cite the upstream artifacts a stage declares. `core/sensors/aidlc-traceability.md`, `core/sensors/aidlc-upstream-coverage.md` | Nothing; the engine covers it. `consumes` links tie the Base's artifacts to the stages that read them, and its templates add `##` sections the `required-sections` sensor checks |
 | Human validation at each step | Human validation acts as a loss function that prunes downstream waste | The approval gate of the stage protocol, with Approve and Request Changes, on stages that run it; a summary confirmation on the design stages, reviewer agents and sensors. `docs/reference/04-stage-protocol.md` | Nothing; the engine covers it. A Base never removes a gate |
 | Plans proposed by AI, approved by people | AI proposes a plan, people moderate it, and the plan is refined recursively | _Inferred:_ the composer agent proposes the stage plan and a person approves it; each design stage then writes its own plan with questions before it executes. `core/agents/aidlc-composer-agent.md`; Scopes are pre-approved plans | `plugins/waitlist-factory/` sets a default Scope for its product; the Base adds no Scope |
 | Brownfield model elevation | AI elevates an existing system into static and dynamic models | `reverse-engineering` writes the `codekb` artifacts, and later stages consume them when the project is brownfield. `core/aidlc-common/stages/inception/reverse-engineering.md` | Nothing new. The Base's layer rules apply to existing code only by recording a gap, not by restructuring it |
@@ -25,18 +25,18 @@ The method comes from the [AI-DLC method definition](https://prod.d13rzhkk8cj2z0
 
 ## Phases and the stages the Base touches
 
-Stages shown are the ones this repository's contributions target, plus a few neighbours. Stages the Base does not touch and the diagram leaves out (for example `market-research`, `contract-design`, `ci-pipeline` and `environment-provisioning`) sit on the dashed edges. A solid edge is a direct `requires_stage` dependency in the engine; a dashed edge skips one or more stages or crosses a phase. Marked stages carry a `ddd-hex` contribution. Initialization, which runs before Ideation, is not shown.
+Stages shown are the ones this repository's contributions target, plus a few neighbours. Stages the Base does not touch and the diagram leaves out (for example `market-research`, `contract-design`, `ci-pipeline` and `environment-provisioning`) sit on the dashed edges. A solid edge is a direct `requires_stage` dependency in the engine; a dashed edge is not a direct dependency: it skips one or more stages, or crosses a phase. Marked stages carry a `ddd-hex` contribution. Initialization, which runs before Ideation, is not shown.
 
 ```mermaid
 flowchart LR
     subgraph Ideation
-        intent["intent-capture"] -.-> scope["scope-definition"]
+        intent["intent-capture"] --> scope["scope-definition"]
     end
     subgraph Inception
-        req["requirements-analysis"] -.-> stories["user-stories"]
+        req["requirements-analysis"] --> stories["user-stories"]
         stories -.-> dd["domain-design"]
         dd --> ug["units-generation"]
-        ug -.-> dp["delivery-planning"]
+        ug --> dp["delivery-planning"]
     end
     subgraph Construction
         fd["functional-design"] --> nfrr["nfr-requirements"]
@@ -46,7 +46,7 @@ flowchart LR
         cg --> bt["build-and-test"]
     end
     subgraph Operation
-        dpl["deployment-pipeline"] -.-> dex["deployment-execution"]
+        dpl["deployment-pipeline"] --> dex["deployment-execution"]
     end
     scope -.-> req
     dp -.-> fd
