@@ -21,6 +21,15 @@
       "depNameTemplate": "awslabs/aidlc-workflows",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The zizmor release the workflow audit runs",
+      "managerFilePatterns": ["/^\\.github/workflows/zizmor\\.yml$/"],
+      "matchStrings": ["\\n\\s+version: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\n"],
+      "depNameTemplate": "zizmorcore/zizmor",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
     }
   ],
   "packageRules": [
