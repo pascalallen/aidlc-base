@@ -1,4 +1,3 @@
-- Design the domain layer before any port or adapter, and build it in that order.
-- Write the failing test before the code that makes it pass, starting with the aggregate invariants.
+- Follow the project's Testing Contract for when tests are written; whatever it says, build and test the domain layer before any port or adapter.
 - Test the domain and application layers without infrastructure, using in-memory adapters for their ports.
 - Keep each Unit's three layers separate; a change that crosses a layer boundary goes through a port.

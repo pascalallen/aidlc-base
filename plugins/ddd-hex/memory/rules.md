@@ -1,8 +1,11 @@
 ## Layers
 
-- Split every Unit that holds business logic into three layers: domain, application and infrastructure.
+- Apply these layer rules to new Units and to code already laid out in these layers. In existing code organised another way, change it in place, follow its structure, and record the gap as a finding instead of restructuring it, unless the Intent asks for the restructuring.
+- Split every Unit that holds business logic into three layers: domain, application and infrastructure. A Unit with no business logic has no domain layer and says so.
 - Put each source file in exactly one layer, and make the layer visible in its path through a `domain`, `application` or `infrastructure` directory.
-- Let infrastructure import application and domain, let application import domain, and let domain import nothing outside itself and the language's standard library.
+- Let infrastructure import application and domain, and let application import domain.
+- Let domain import only itself, the language's standard library, and the domain libraries the project's own rules name.
+- Name a library as a domain library only when it is small, pure and does no I/O, such as one for identifiers or decimals; never name a framework or anything that reaches a network, disk, clock or process.
 - Never import a framework, driver, transport, persistence or messaging library in the domain or application layer.
 
 ## Domain

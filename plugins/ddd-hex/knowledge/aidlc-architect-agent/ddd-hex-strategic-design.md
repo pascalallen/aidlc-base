@@ -24,7 +24,7 @@ For each pair of contexts that exchange anything, record one relationship and wh
 
 ## From contexts to Units
 
-- A Unit is a bounded context or a named part of one. A Unit never spans two contexts, because its domain layer would then hold two models.
+- A Unit is a bounded context or a named part of one. A Unit never spans two contexts, because its domain layer would then hold two models. When the work seems to need one, split it along the context boundary and ask the person only to choose between candidate splits.
 - Every aggregate has exactly one owning Unit. Two Units that must change one aggregate in one transaction are one Unit.
 - Integration between Units follows the context map: the relationship pattern becomes the contract in `contract-design`.
 

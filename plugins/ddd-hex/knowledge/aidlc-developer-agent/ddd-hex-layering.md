@@ -2,11 +2,13 @@
 
 How the three layers look in code, in any language. This plugin's rules take precedence over the general advice in `code-generation-patterns.md` to organise by feature rather than by layer: organise by bounded context first, then by layer inside each context, so a feature stays together and its layers stay separate.
 
+This applies to new Units and to code already laid out in these layers. In existing code organised another way, change it in place, follow its structure, and record the gap as a finding instead of restructuring it, unless the Intent asks for the restructuring.
+
 ## What goes where
 
 | Layer | Holds | Imports |
 |---|---|---|
-| domain | entities, value objects, aggregates, domain events, repository interfaces, domain errors | itself and the standard library only |
+| domain | entities, value objects, aggregates, domain events, repository interfaces, domain errors | itself, the standard library, and the domain libraries the project's rules name (small, pure, no I/O: identifiers, decimals) |
 | application | commands, queries, their handlers, driven ports other than repositories, application errors | domain |
 | infrastructure | adapters for every port, driving adapters, configuration, dependency wiring, entry points | application and domain |
 
@@ -21,13 +23,17 @@ The layer of a file is visible in its path through a `domain`, `application` or 
 
 ## Order of work
 
-1. Domain: write the invariant tests, then the aggregate and value objects that pass them.
-2. Application: write each handler's tests against in-memory adapters, then the handler.
-3. Infrastructure: write each adapter with its integration test, then the driving adapters and the wiring.
+The project's Testing Contract decides when tests are written relative to the code. Inside that contract, build in this order:
+
+1. Domain: the aggregates and value objects, with tests of their invariants.
+2. Application: each handler, with tests against in-memory adapters.
+3. Infrastructure: each adapter with its integration test, then the driving adapters and the wiring.
 
 ## Checking the direction
 
 Add a check to the build that fails on a wrong import: an import linter rule, an architecture test, or a short script that maps each file to its layer from its path and each import to the layer of its target. It fails when:
 
-- a file under `domain` imports anything outside `domain` and the standard library;
+- a file under `domain` imports anything other than `domain`, the standard library and the named domain libraries;
 - a file under `application` imports anything under `infrastructure`.
+
+When no file sits under a `domain`, `application` or `infrastructure` directory, the check reports that it found no layers. It never reports that as a pass.

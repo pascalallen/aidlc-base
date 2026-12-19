@@ -16,7 +16,7 @@ fragments:
 
 ### Step 2b (ddd-hex): Plan Units along bounded contexts
 
-Read `<record>/inception/domain-design/ddd-hex-context-map.md` when it exists. Propose a decomposition in which each Unit maps to one bounded context, or to a named part of one, and say which in the plan. Ask the person before you plan a Unit that spans two contexts.
+Read `<record>/inception/domain-design/ddd-hex-context-map.md` when it exists. Propose a decomposition in which each Unit maps to one bounded context, or to a named part of one, and say which in the plan. When the work seems to need a Unit across two contexts, split it along the context boundary; ask the person only to choose between candidate splits, never whether to allow the span.
 
 ## fragment: after-step:5
 

@@ -1,4 +1,4 @@
 - Find the bounded contexts before the components, and place every component inside exactly one bounded context.
-- Align each Unit with one bounded context, or with a named part of one; never let a Unit span two contexts.
+- Map each Unit to one bounded context, or to a named part of one. When the work seems to need a Unit across two contexts, split it along the context boundary; ask the person only to choose between candidate splits.
 - Name every aggregate with its root, its owning bounded context and the invariants it protects.
 - State each invariant as a sentence a test can check.
