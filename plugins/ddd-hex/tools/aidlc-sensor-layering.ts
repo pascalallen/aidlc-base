@@ -188,24 +188,25 @@ const extensionOf = (file: string): string => {
 
 const normalize = (path: string): string => path.replace(/\\/g, "/");
 
-export function layerOf(relative: string): Layer | null {
-  const segments = normalize(relative).split("/");
-  segments.pop();
+const nearestLayer = (segments: string[]): Layer | null => {
   for (let i = segments.length - 1; i >= 0; i--) {
     const hit = LAYERS.find((layer) => layer === segments[i]);
     if (hit) return hit;
   }
   return null;
+};
+
+export function layerOf(relative: string): Layer | null {
+  const segments = normalize(relative).split("/");
+  segments.pop();
+  return nearestLayer(segments);
 }
 
-const judgedSegments = (relative: string, spec: string): string[] => {
+const importedLayers = (relative: string, spec: string): Array<Layer | null> => {
   const isRelative = spec === "." || spec === ".." || spec.startsWith("./") || spec.startsWith("../");
-  if (!isRelative) return spec.split("/");
-  const directory = posix.dirname(relative).split("/");
-  const target = posix.normalize(posix.join(posix.dirname(relative), spec)).split("/");
-  let shared = 0;
-  while (shared < directory.length && shared < target.length && directory[shared] === target[shared]) shared++;
-  return target.slice(shared);
+  if (!isRelative) return spec.split("/").map((segment) => nearestLayer([segment]));
+  const target = posix.normalize(posix.join(posix.dirname(relative), spec));
+  return [nearestLayer(target.split("/"))];
 };
 
 const canonical = (path: string): string => {
@@ -231,8 +232,8 @@ export function checkSource(file: string, source: string, root: string): Checked
   if (!layer) return { layered: false, findings: [] };
   const findings: Finding[] = [];
   for (const spec of language.extract(scan(source, language))) {
-    const segments = judgedSegments(relative, spec.value);
-    const broken = FORBIDDEN[layer].find((target) => segments.includes(target));
+    const imported = importedLayers(relative, spec.value);
+    const broken = FORBIDDEN[layer].find((target) => imported.includes(target));
     if (broken) {
       findings.push({ file, line: spec.line, import: spec.value, rule: `${layer} must not import ${broken}` });
     }

@@ -211,6 +211,27 @@ describe("layering sensor on one file", () => {
     expect(r.result.findings_count).toBe(0);
   });
 
+  it("judges a relative import by the nearest layer of its target when layers nest", () => {
+    const up = check("nested/infrastructure/domain/up.ts");
+    expect(up.result.pass).toBe(false);
+    expect(up.result.findings[0].rule).toBe("domain must not import infrastructure");
+    const mirror = check("nested/application/domain/x.ts");
+    expect(mirror.result.pass).toBe(false);
+    expect(mirror.result.findings[0].rule).toBe("domain must not import application");
+  });
+
+  it("judges a bare parent import by the directory it names", () => {
+    const r = check("nested/infrastructure/domain/parent.ts");
+    expect(r.result.pass).toBe(false);
+    expect(r.result.findings[0].rule).toBe("domain must not import infrastructure");
+  });
+
+  it("judges a relative import of a layer directory itself", () => {
+    const r = check("nested/application/domain/dir.ts");
+    expect(r.result.pass).toBe(false);
+    expect(r.result.findings[0].rule).toBe("domain must not import infrastructure");
+  });
+
   it("catches a climb into another context's infrastructure", () => {
     const r = check("contexts/orders/domain/cross.ts");
     expect(r.result.pass).toBe(false);
