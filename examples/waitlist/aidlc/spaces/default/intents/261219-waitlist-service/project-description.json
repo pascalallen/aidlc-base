@@ -1,0 +1,1 @@
+"Build a small HTTP waitlist service in Go: an operator creates a named waitlist with a capacity, people join it with their email and can read their 1-based position, and the operator promotes the entry at the head. Joining a full waitlist, joining twice with the same email, and promoting an empty waitlist are refused. No UI and no authentication."

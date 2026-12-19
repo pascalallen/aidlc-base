@@ -1,0 +1,20 @@
+# Security Requirements: u1-waitlist-service
+
+Inputs: the `functional-spec` and `rules` of this Unit and the `requirements` NFR5, A2 and A6. Each row carries the inception NFR it refines.
+
+| ID | Requirement | Pass or fail check |
+|---|---|---|
+| NFR5.1 | The service has no authentication, authorisation or user accounts, and no route checks an identity. Any caller may create, join, read and promote. | No handler, middleware or table refers to a user, token or credential; the router has no authentication middleware. |
+| NFR5.2 | Every input is validated at the boundary before it reaches a handler's logic: the request body, the `email` query parameter and the Waitlist identity are judged by the rules of BR1.1, BR1.2, BR2.5, BR3.7 and BR5.3 to BR5.5. A body that cannot be read is invalid input (422). | A test sends an unreadable body, an empty email, a malformed Waitlist identity, a name of 201 characters and one of 200 characters, and each is answered by the status of `rules.md`. |
+| NFR5.9 | A request body is read up to 1 MiB; a larger body is invalid input (422) and is not stored. Lengths are counted in Unicode characters, so a name of 200 multi-byte characters is accepted and one of 201 is refused, and a capacity of 2147483647 is accepted and 2147483648 is invalid input (422), never 500. | Tests send a 2 MiB body, a 200-character and a 201-character multi-byte name, an email of exactly 254 multi-byte characters accepted and one of 255 refused, and capacities 2147483647 and 2147483648, and find the statuses above. |
+| NFR5.3 | Every query to PostgreSQL passes its values as parameters and never builds SQL text from request data. | A review of the adapter finds no string concatenation of request values into SQL, and the integration tests include an email that holds SQL punctuation and is stored and read back unchanged. |
+| NFR5.4 | A reply carries no storage detail: a failure the design does not name is answered 500 with a generic message (BR5.8), and a database that cannot be reached is answered 503. | A test that forces a storage error finds no table name, SQL text or driver message in the reply. |
+| NFR5.5 | No credential is written in Go code or in a tracked file other than the Compose file, which holds one local-development database password and nothing else. The service reads the connection string from `DATABASE_URL` and the listen address from `LISTEN_ADDR`; the integration tests read theirs from `WAITLIST_TEST_DATABASE_URL`. | A search of the tracked files finds no password outside the Compose file, and the service fails at startup with a named error when `DATABASE_URL` is unset. |
+| NFR5.6 | An email never appears in a log line or an error message: the one request log line holds the method, the route template, the status and the duration only, with no query string; Gin's default logger and default panic recovery are not used; a panic is recovered by the service's own handler, logged without request data, and answered 500 in a JSend error envelope; and a unique-index violation is logged by its error class and constraint name, never by the driver's message text, which holds the email. | A test sends a join, a Position read with `?email=`, and a request that panics; a further test inserts a duplicate Entry through the repository adapter directly, bypassing the domain's check, so the unique index itself raises the violation. The email appears in no captured log output, the panic is answered in the JSend envelope, and the logged detail is the error class and constraint name only, never the driver's detail field. |
+
+## Threat considerations
+
+- Anyone who can reach the service can read a Position for any email and learn whether it is on a Waitlist (A6); the person accepted this for a trusted network (A2).
+- Anyone who can reach the service can create Waitlists without limit and fill a Waitlist with throw-away emails; rate limiting is out of scope.
+- Transport security is outside this service (A2).
+- Compliance: the service stores emails, which are personal data, and has no deletion (A3); no regulation was named for this scope.

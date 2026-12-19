@@ -1,0 +1,8 @@
+.git
+.claude
+aidlc
+RUN.md
+bin
+docker-compose.yml
+Dockerfile
+.dockerignore

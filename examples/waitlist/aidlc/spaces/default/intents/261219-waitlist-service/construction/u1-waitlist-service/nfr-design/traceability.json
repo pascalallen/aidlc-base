@@ -1,0 +1,26 @@
+{
+  "stage": "nfr-design",
+  "unit": "u1-waitlist-service",
+  "upstream_ids": ["NFR5.1","NFR5.2","NFR5.9","NFR5.3","NFR5.4","NFR5.5","NFR5.6","NFR1.1","NFR1.2","NFR1.3","NFR2.1","NFR2.2","NFR3.1","NFR3.2","NFR4.1","NFR4.2","NFR4.3","NFR4.4","NFR4.5"],
+  "coverage": [
+    { "id": "NFR5.1", "status": "OK", "target": "security-design: no authentication middleware on the router" },
+    { "id": "NFR5.2", "status": "OK", "target": "security-design: boundary validation in value objects, ADR-008" },
+    { "id": "NFR5.9", "status": "OK", "target": "security-design: BodyLimit middleware and rune counting" },
+    { "id": "NFR5.3", "status": "OK", "target": "security-design: parameterised SQL" },
+    { "id": "NFR5.4", "status": "OK", "target": "security-design: error translation boundary" },
+    { "id": "NFR5.5", "status": "OK", "target": "security-design: Config from the environment" },
+    { "id": "NFR5.6", "status": "OK", "target": "security-design: own logger and recovery, ADR-009; violation logged by class" },
+    { "id": "NFR1.1", "status": "OK", "target": "scalability-design: row lock and bounded pool, ADR-010" },
+    { "id": "NFR1.2", "status": "OK", "target": "scalability-design: unique-index backstop" },
+    { "id": "NFR1.3", "status": "OK", "target": "scalability-design: lock then read in one repository method" },
+    { "id": "NFR2.1", "status": "OK", "target": "scalability-design: row lock around promotion" },
+    { "id": "NFR2.2", "status": "OK", "target": "scalability-design: Clock after the lock and INV7" },
+    { "id": "NFR3.1", "status": "OK", "target": "reliability-design: transaction decorator with detached commit context, ADR-011" },
+    { "id": "NFR3.2", "status": "OK", "target": "reliability-design: failed commit drops events, ADR-012" },
+    { "id": "NFR4.1", "status": "OK", "target": "reliability-design: migration at startup" },
+    { "id": "NFR4.2", "status": "OK", "target": "reliability-design: startup connect retry, ADR-013" },
+    { "id": "NFR4.3", "status": "OK", "target": "reliability-design: error classifier and pool recovery" },
+    { "id": "NFR4.4", "status": "OK", "target": "reliability-design: startup sequence and migration lock" },
+    { "id": "NFR4.5", "status": "OK", "target": "reliability-design: graceful shutdown and stop grace period" }
+  ]
+}

@@ -1,0 +1,39 @@
+## Review
+
+**Verdict:** READY
+**Reviewer:** aidlc-product-lead-agent
+**Date:** 2026-12-19T16:31:52Z
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Minor | aidlc/spaces/default/intents/261219-waitlist-service/inception/requirements-analysis/requirements.md > FR2.7, FR3.4, FR4.6, NFR1, NFR2, Assumptions A1 to A4, and "Assumptions & Open Questions" | Six numbered requirements and four assumptions are marked as awaiting confirmation, and the questions file holds no answer that confirms them; the only confirmation there is "Looks correct" for the summary of Q1 to Q6. NFR1 and NFR2 (no overfilled Waitlist and no double promotion under concurrent requests) and A1 (254-character email and 200-character name limits, which create two more refusals) are central behaviour, not side notes. Approving as written gives Construction requirement IDs whose status is still "assumption". | At the gate, confirm these assumptions explicitly (or turn the ones the person rejects into questions), then drop the "awaiting confirmation" wording. Move A1's length limits into FR1.2 and FR2.5 so the 422 refusal for overlong values is a numbered requirement. | Unresolved |
+| R-02 | Major | aidlc/spaces/default/intents/261219-waitlist-service/inception/requirements-analysis/requirements.md > Functional Requirements and Out of Scope | The factory glossary lists two queries: "an entry's position" and "a waitlist's summary". The requirements cover only the first. Reading a Waitlist's summary (its name, capacity and number of waiting Entries) is neither a requirement nor out of scope; Out of Scope excludes only listing Waitlists or Entries. Without it, the operator cannot read a Waitlist back after creating it or see how full it is before promoting. | Decide on the Waitlist summary: add an FR for it (what it returns, 404 for an unknown Waitlist), or list it under Out of Scope with a reason. | Resolved (reviewer) |
+| R-03 | Minor | aidlc/spaces/default/intents/261219-waitlist-service/inception/requirements-analysis/requirements.md > FR2.2 to FR2.6 and FR5 | No order is set for checks when a request breaks more than one rule: a repeated email on a full Waitlist (two different 409 reasons), an invalid email on an unknown Waitlist (422 or 404), or a Waitlist identity that is not a valid ULID (404 or 422). QA cannot write a fixed expected reply for these cases. | Add one requirement that sets the check order, for example: malformed input (422), then unknown Waitlist (404), then repeated email (409), then full Waitlist (409). | Resolved (reviewer) |
+| R-04 | Minor | aidlc/spaces/default/intents/261219-waitlist-service/inception/requirements-analysis/requirements.md > FR4.2 | FR4.2 (the promotion reply carries the promoted email and the promotion time) is tagged [assumption], but the person chose option A in Q6, and option A says exactly this. The tag understates a confirmed answer and adds to the list of open assumptions. | Retag FR4.2 as [Q6] and remove it from the assumption list. | Resolved (reviewer) |
+| R-05 | Minor | aidlc/spaces/default/intents/261219-waitlist-service/inception/requirements-analysis/requirements.md > FR1.3 | Capacity has a lower bound but no upper bound or numeric type. A value too large for the stored column, or a fractional or string value in JSON, has no stated result. FR5.4's "malformed request body" probably covers some of these cases, but not an oversized whole number. | Give an upper bound for capacity (or state that it is bounded by the stored integer type), and state that values outside it are refused with 422. | Resolved (reviewer) |
+| R-06 | Minor | aidlc/spaces/default/intents/261219-waitlist-service/inception/requirements-analysis/requirements.md > FR3.1 and NFR5 | With no authentication, any caller can check whether an email is on any Waitlist (FR3.1) and can promote anyone (FR4.1). The request accepts this, but the privacy effect of exposing email membership is not acknowledged anywhere. A2 covers only transport security. | Add one line to the Assumptions or Out of Scope section saying that anyone who can reach the service can test whether an email is on a Waitlist, and that this is accepted for a trusted-network deployment. | Resolved (reviewer) |
+| R-07 | Minor | aidlc/spaces/default/intents/261219-waitlist-service/inception/requirements-analysis/requirements.md > NFR1 | NFR1 says an email is never held twice on one Waitlist under concurrent joins, but its test criterion covers only capacity (N joins, capacity C). The concurrent case of two joins with the same email has no pass/fail test. | Add a test criterion: concurrent joins with one email on a Waitlist with free capacity accept exactly one. | Resolved (reviewer) |
+| R-08 | Minor | aidlc/spaces/default/intents/261219-waitlist-service/inception/requirements-analysis/requirements.md > FR3.7 and FR5.4 | A Position read whose email has no valid shape (for example `notanemail`) has no defined reply. FR3.7 brings in only FR2.4's comparison rule, not FR2.5's shape check. FR5.4 lists invalid input as FR1.5, FR2.5 and a malformed body. FR5.5 puts invalid input before the not-found check. So a test could expect either 422 or 404 for that read. | State in FR3.7 or FR5.4 whether a malformed email on a Position read gets 422 as invalid input or 404 as not found. | New |
+| R-09 | Minor | aidlc/spaces/default/intents/261219-waitlist-service/inception/requirements-analysis/requirements.md > FR7.1 | The summary reply lists name, capacity and the number of waiting Entries, but not the Waitlist's identity or the number of free slots. A caller has to work out free slots as capacity minus waiting. That is fine, but it should be a stated choice rather than a guess for whoever designs the reply. | Confirm the reply fields are exactly these three, or add identity and/or free slots. | New |
+
+> R-01 Reviewer note: The "awaiting confirmation" wording is gone, and FR2.7, FR3.4, FR4.6, NFR1, NFR2 and A1 to A4 are now tagged [confirmed]. The open part is that A1's length limits (email at most 254, name at most 200, 422 beyond) still sit only under Assumptions. FR1.2 and FR2.5 do not carry them, and FR5.4's list of invalid-input cases does not name them. They have no FR ID in traceability.json, so stories and tests that trace by ID can miss them. A1 also does not say whether length is measured before or after trimming. Downgraded from Major because A1 is confirmed and states the 422 outcome.
+
+> R-02 Reviewer note: FR7 adds the summary read: name, capacity and a waiting count computed on every read, with 404 for an unknown Waitlist. It does not contradict FR2 to FR5, because FR5.3 already covers its 404.
+
+> R-03 Reviewer note: FR5.5 sets the check order: 422, then 404, then repeated email 409, then full 409. It agrees with FR2.2, FR2.3 and NFR1. A promotion has only one rule after "unknown" (FR4.4), so leaving the empty-Waitlist check out of the list causes no ambiguity.
+
+> R-04 Reviewer note: FR4.2 is now tagged [Q6].
+
+> R-05 Reviewer note: A5 records the person's choice: capacity is bounded only by the range of the stored integer type. A value outside that range is not a valid whole number, so FR1.5 refuses it with 422 under FR5.4.
+
+> R-06 Reviewer note: A6 records the email-probing risk as accepted for a trusted-network deployment.
+
+> R-07 Reviewer note: NFR1 now has a test for concurrent joins with one email: exactly one is accepted.
+
+### Summary
+
+The changes requested at the gate are in. The check order (FR5.5) and the summary read (FR7) do not contradict FR2 to FR5, and every prior finding except R-01 is fixed. What is left is minor: A1's length limits still live only under Assumptions and have no requirement ID, and a Position read with a malformed email has no defined reply. Engineering can start from this artifact.

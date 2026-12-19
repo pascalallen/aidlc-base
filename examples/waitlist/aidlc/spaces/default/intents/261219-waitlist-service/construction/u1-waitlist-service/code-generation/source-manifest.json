@@ -1,0 +1,15 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-waitlist-service",
+  "version": 1,
+  "writes": [
+    { "path": "go.mod" },
+    { "path": "go.sum" },
+    { "path": ".dockerignore" },
+    { "path": "Dockerfile" },
+    { "path": "docker-compose.yml" },
+    { "path": "bin/" },
+    { "path": "cmd/" },
+    { "path": "internal/" }
+  ]
+}

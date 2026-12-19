@@ -49,6 +49,16 @@ Methodology: tdd
 <!-- Decisions made in earlier stages that should not be re-asked. -->
 <!-- Format: DECIDED: [decision] (Stage [slug], [date]) -->
 
+- Measure email and Waitlist name lengths after trimming; a malformed email on a Position read is invalid input (422); the Waitlist summary reply carries the Waitlist's identity, name, capacity and number of waiting Entries, with no free-slot count. (learned 2026-12-19) <!-- cid:261219-waitlist-service:requirements-analysis:fa6be380dc97d83cd5f979b3bba28fdf59d211a6af4e0894a01e31c9fc23cfb1 -->
+
+- Run each command's commit on a context without the request deadline, so a saved change is never answered as 503; the 5 second deadline bounds only the lock wait and the handler. (learned 2026-12-19) <!-- cid:261219-waitlist-service:domain-design:7b6ea4f372fb9aa35a93745c816c3ab63418077231c84469d37a53698faa9073 -->
+
+- The Waitlist summary reply carries the Waitlist's identity, name, capacity and number of waiting Entries; FR7.1 is read with the identity included. (learned 2026-12-19) <!-- cid:261219-waitlist-service:domain-design:6965621e5574956d8f61fd60b9639dbafdefc7ce13bbb2d022ef122d487f806f -->
+
+- Put each test that needs PostgreSQL behind an integration build tag, so go test ./... passes with no database running. (learned 2026-12-19) <!-- cid:261219-waitlist-service:units-generation:0979f48f14b3df26cf18108f9e662a3086df8151bae8baa87ce221a66e03a73b -->
+
+- Docker Compose publishes the service on host port 18080 and PostgreSQL on host port 15432. (learned 2026-12-19) <!-- cid:261219-waitlist-service:units-generation:995b1eb44796a2a84ce94821306ebd1db929b8f0da881ced5d318802a14c7ace -->
+
 ## Scope Overrides
 
 <!-- Custom scope rules for this project. -->
