@@ -24,12 +24,29 @@ base_of() {
   jq -r '[.dependencies[]? | select(test("^core(@|$)") | not) | sub("@.*$"; "")] | first // empty' "$1/.aidlc-plugin/plugin.json"
 }
 
+range_of() {
+  jq -r --arg name "$2" '[.dependencies[]? | select(startswith($name + "@")) | sub("^[^@]*@"; "")] | first // empty' "$1/.aidlc-plugin/plugin.json"
+}
+
+require_in_range() {
+  local what=$1 version=$2 range=$3
+  [ -n "$range" ] || return 0
+  bun -e 'process.exit(Bun.semver.satisfies(process.argv[1], process.argv[2]) ? 0 : 1)' "$version" "$range" ||
+    { echo "$what $version is outside the declared range $range" >&2; exit 1; }
+}
+
 check_plugin() {
   local dir=$1 base with=()
   base=$(base_of "$dir")
+  step "dependency ranges of $(basename "$dir")"
+  if [ "$want" != latest ]; then
+    require_in_range "engine" "$have" "$(range_of "$dir" core)"
+  fi
   if [ -n "$base" ]; then
     with=(--with "$root/plugins/$base")
+    require_in_range "$base" "$(jq -r .version "$root/plugins/$base/.aidlc-plugin/plugin.json")" "$(range_of "$dir" "$base")"
   fi
+  echo "in range"
   step "validate $(basename "$dir")"
   aidlc plugin validate "$dir" ${with[@]+"${with[@]}"}
   step "compose $(basename "$dir")"
