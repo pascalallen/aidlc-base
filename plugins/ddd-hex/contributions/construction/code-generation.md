@@ -2,6 +2,8 @@
 target: code-generation
 plugin: ddd-hex
 adds:
+  sensors:
+    - layering
   consumes:
     - artifact: ddd-hex-domain-model
       required: false

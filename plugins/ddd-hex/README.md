@@ -13,12 +13,14 @@ The method's Domain Design and Logical Design steps are where this plugin does i
 | `functional-design` | `after-step:4` | Aggregates, invariants, value objects, commands, queries, events and repositories per Unit; writes `ddd-hex-domain-model` |
 | `nfr-design` | `after-step:5` | Ports, adapters, command and query sides, where each NFR is met, an ADR per pattern; writes `ddd-hex-ports-and-adapters` |
 | `code-generation` | `before-step:3` | The plan lists files by layer, states the dependency direction and builds the domain first |
-| `build-and-test` | `after-step:2` | A build step that fails on an import against the dependency direction |
+| `build-and-test` | `after-step:2` | A build step that runs the layering check over the source root and fails on an import against the dependency direction |
+| `code-generation`, `build-and-test` | `adds.sensors` | The advisory `layering` sensor: fired on each source write in a layer directory, it names the file, line, import and rule broken |
 
 It also ships:
 
 - `memory/rules.md`, organisation-level rules for layers, the domain, the application, infrastructure, the ubiquitous language and decisions, and `memory/phases/` rules for Inception and Construction.
 - `memory/templates/` for its three artifacts; the engine's `required-sections` sensor checks their `##` sections at the gate (advisory).
+- `tools/aidlc-sensor-layering.ts` and `sensors/aidlc-layering.md`: the layering Sensor. It reads Go and TypeScript/JavaScript imports, infers layers from directory names (ADR 0003) and, with `--root <dir>`, scans a tree and exits 1 on any finding. Its tests run with `bun test plugins`.
 - `knowledge/aidlc-architect-agent/` and `knowledge/aidlc-developer-agent/`: strategic design, aggregate design, ports and adapters, CQRS without event sourcing, layering, and a worked example. They add to the engine's own `ddd-patterns.md` and do not restate it.
 
 ## Compose it

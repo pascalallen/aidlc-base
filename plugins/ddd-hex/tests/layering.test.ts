@@ -1,0 +1,236 @@
+import { describe, expect, it } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+
+const tool = join(import.meta.dir, "..", "tools", "aidlc-sensor-layering.ts");
+const fixtures = join(import.meta.dir, "fixtures");
+
+interface Finding {
+  file: string;
+  line: number;
+  import: string;
+  rule: string;
+}
+
+interface Run {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+  result: { pass: boolean; findings_count: number; findings: Finding[] };
+}
+
+function run(...args: string[]): Run {
+  const spawned = spawnSync(process.execPath, [tool, ...args], { encoding: "utf-8" });
+  const stdout = spawned.stdout ?? "";
+  let result: Run["result"] = { pass: false, findings_count: -1, findings: [] };
+  const line = stdout.trim();
+  if (line) result = JSON.parse(line);
+  return { status: spawned.status, stdout, stderr: spawned.stderr ?? "", result };
+}
+
+const check = (relative: string): Run => run("--stage", "code-generation", "--file-path", join(fixtures, relative));
+
+const lines = (r: Run): number[] => r.result.findings.map((f) => f.line);
+const imports = (r: Run): string[] => r.result.findings.map((f) => f.import);
+
+describe("layering sensor on one file", () => {
+  it("passes a domain file that imports only its own layer", () => {
+    for (const file of ["clean/domain/order.go", "clean/domain/order.ts"]) {
+      const r = check(file);
+      expect(r.status).toBe(0);
+      expect(r.result.pass).toBe(true);
+      expect(r.result.findings_count).toBe(0);
+    }
+  });
+
+  it("fails a domain file that imports application and names the line", () => {
+    const r = check("violations/domain/imports_application.go");
+    expect(r.status).toBe(0);
+    expect(r.result.pass).toBe(false);
+    expect(r.result.findings_count).toBe(1);
+    const [finding] = r.result.findings;
+    expect(finding.line).toBe(6);
+    expect(finding.import).toBe("example.com/shop/internal/application/place");
+    expect(finding.file).toContain("imports_application.go");
+    expect(finding.rule).toBe("domain must not import application");
+  });
+
+  it("fails a domain file that imports infrastructure", () => {
+    const r = check("violations/domain/imports_infrastructure.ts");
+    expect(r.result.pass).toBe(false);
+    expect(r.result.findings_count).toBe(1);
+    expect(r.result.findings[0].line).toBe(2);
+    expect(r.result.findings[0].rule).toBe("domain must not import infrastructure");
+  });
+
+  it("passes an application file that imports domain", () => {
+    const r = check("violations/application/imports_domain.ts");
+    expect(r.result.pass).toBe(true);
+    expect(r.result.findings_count).toBe(0);
+  });
+
+  it("fails an application file that imports infrastructure", () => {
+    const r = check("violations/application/imports_infrastructure.go");
+    expect(r.result.pass).toBe(false);
+    expect(r.result.findings[0].rule).toBe("application must not import infrastructure");
+    expect(r.result.findings[0].line).toBe(3);
+  });
+
+  it("passes an infrastructure file that imports application and domain", () => {
+    for (const file of ["clean/infrastructure/store.go", "clean/infrastructure/store.ts"]) {
+      const r = check(file);
+      expect(r.result.pass).toBe(true);
+      expect(r.result.findings_count).toBe(0);
+    }
+  });
+
+  it("catches a relative import that climbs into another layer", () => {
+    const r = check("violations/domain/climb.ts");
+    expect(r.result.pass).toBe(false);
+    expect(imports(r)).toEqual(["../../infrastructure/db"]);
+  });
+
+  it("ignores an import that only appears in a comment or a string", () => {
+    for (const file of ["clean/domain/comment.go", "clean/domain/comment.ts"]) {
+      const r = check(file);
+      expect(r.result.pass).toBe(true);
+      expect(r.result.findings_count).toBe(0);
+    }
+  });
+
+  it("reads grouped, aliased, blank and dot Go imports", () => {
+    const r = check("violations/domain/forms.go");
+    expect(r.result.pass).toBe(false);
+    expect(lines(r)).toEqual([5, 6, 7]);
+    expect(imports(r)).toEqual([
+      "example.com/shop/internal/application/place",
+      "example.com/shop/internal/infrastructure/driver",
+      "example.com/shop/internal/application/dot",
+    ]);
+  });
+
+  it("reads bare import, export from, require, dynamic import and type import in TypeScript", () => {
+    const r = check("violations/domain/forms.ts");
+    expect(r.result.pass).toBe(false);
+    expect(lines(r)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(imports(r)).toEqual([
+      "../infrastructure/polyfill",
+      "../application/place",
+      "../infrastructure/db",
+      "../infrastructure/a",
+      "../application/b",
+      "../infrastructure/c",
+    ]);
+  });
+
+  it("reads a single aliased Go import", () => {
+    const r = check("violations/domain/single_alias.go");
+    expect(r.result.pass).toBe(false);
+    expect(lines(r)).toEqual([3]);
+  });
+
+  it("resolves a relative import before judging it", () => {
+    const r = check("resolution/domain/detour.ts");
+    expect(r.result.pass).toBe(true);
+    expect(r.result.findings_count).toBe(0);
+  });
+
+  it("judges a file by the nearest layer directory", () => {
+    const r = check("nested/infrastructure/domain/inner.ts");
+    expect(r.result.pass).toBe(false);
+    expect(r.result.findings[0].rule).toBe("domain must not import application");
+  });
+
+  it("passes through an unsupported extension inside a layer", () => {
+    const r = check("clean/domain/notes.txt");
+    expect(r.status).toBe(0);
+    expect(r.result.pass).toBe(true);
+    expect(r.result.findings_count).toBe(0);
+  });
+
+  it("passes through a file outside any layer", () => {
+    const r = check("clean/other/util.go");
+    expect(r.status).toBe(0);
+    expect(r.result.pass).toBe(true);
+    expect(r.result.findings_count).toBe(0);
+  });
+
+  it("passes through an unsupported extension", () => {
+    const r = check("clean/other/notes.txt");
+    expect(r.status).toBe(0);
+    expect(r.result.pass).toBe(true);
+    expect(r.result.findings_count).toBe(0);
+  });
+
+  it("passes through a file that does not exist", () => {
+    const r = check("clean/domain/missing.go");
+    expect(r.status).toBe(0);
+    expect(r.result.pass).toBe(true);
+  });
+
+  it("accepts --output-path as the path flag", () => {
+    const r = run("--stage", "code-generation", "--output-path", join(fixtures, "violations/domain/climb.ts"));
+    expect(r.status).toBe(0);
+    expect(r.result.pass).toBe(false);
+    expect(r.result.findings_count).toBe(1);
+  });
+});
+
+describe("layering sensor over a root", () => {
+  it("exits 0 over a clean tree and skips vendor, node_modules and hidden directories", () => {
+    const r = run("--root", join(fixtures, "clean"));
+    expect(r.status).toBe(0);
+    expect(r.result.pass).toBe(true);
+    expect(r.result.findings_count).toBe(0);
+  });
+
+  it("exits 1 over a tree with one planted violation and reports exactly that finding", () => {
+    const r = run("--root", join(fixtures, "one-violation"));
+    expect(r.status).toBe(1);
+    expect(r.result.pass).toBe(false);
+    expect(r.result.findings_count).toBe(1);
+    expect(r.result.findings).toHaveLength(1);
+    expect(r.result.findings[0].file).toContain("one-violation/domain/bad.go");
+    expect(r.result.findings[0].line).toBe(3);
+    expect(r.result.findings[0].import).toBe("example.com/shop/internal/infrastructure/db");
+  });
+
+  it("reports every finding across files in a stable order", () => {
+    const r = run("--root", join(fixtures, "violations"));
+    expect(r.status).toBe(1);
+    expect(r.result.findings_count).toBe(r.result.findings.length);
+    expect(r.result.findings_count).toBe(1 + 1 + 1 + 3 + 6 + 1 + 1);
+    const files = r.result.findings.map((f) => f.file);
+    expect(files).toEqual([...files].sort());
+  });
+
+  it("fails when the root is not a directory", () => {
+    const r = run("--root", join(fixtures, "does-not-exist"));
+    expect(r.status).toBe(1);
+    expect(r.stdout.trim()).toBe("");
+    expect(r.stderr).toContain("--root is not a directory");
+  });
+});
+
+describe("layering sensor argv contract", () => {
+  it("exits 1 with a message on stderr when no path flag is given", () => {
+    const r = run("--stage", "code-generation");
+    expect(r.status).toBe(1);
+    expect(r.stdout.trim()).toBe("");
+    expect(r.stderr).toContain("--file-path");
+  });
+
+  it("does not run when imported and parses the argv it is given", () => {
+    const probe = `import { main } from ${JSON.stringify(tool)}; main(["--file-path", ${JSON.stringify(join(fixtures, "violations/domain/climb.ts"))}]);`;
+    const spawned = spawnSync(process.execPath, ["-e", probe, "ignored", "--root", "nowhere"], { encoding: "utf-8" });
+    expect(spawned.status).toBe(0);
+    const result = JSON.parse(spawned.stdout.trim());
+    expect(result.pass).toBe(false);
+    expect(result.findings_count).toBe(1);
+  });
+
+  it("prints exactly one JSON line", () => {
+    const r = run("--file-path", join(fixtures, "violations/domain/forms.ts"));
+    expect(r.stdout.trim().split("\n")).toHaveLength(1);
+  });
+});
