@@ -23,10 +23,10 @@ flowchart LR
     factory["Factory: waitlist-factory<br/>project rules"]
     product["Product<br/>waitlist service"]
     engine -->|"composes"| base
-    base -->|"depends on by range"| factory
-    factory -->|"produces"| product
-    base -.->|"rules at the org level"| engine
-    factory -.->|"rules at the project level"| engine
+    factory -->|"depends on by range"| base
+    factory -->|"guides the build of"| product
+    base -.->|"writes organisation rules into"| engine
+    factory -.->|"writes project rules into"| engine
 ```
 
 The engine layers rules from organisation to team to project. The Base writes its rules at the organisation level, so they apply to every product. The Factory writes its own at the project level and repeats nothing the Base says. Both change engine stages only through contributions, never by editing engine files.
