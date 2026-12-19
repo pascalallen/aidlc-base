@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+step() { printf '\n== %s\n' "$1"; }
+
+step "engine version"
+have=$(aidlc version | awk '{print $2}')
+want=${ENGINE_VERSION:-$(cat .engine-version)}
+if [ "$want" != latest ] && [ "$have" != "$want" ]; then
+  echo "aidlc $have is installed, $want is pinned; run bin/install-engine" >&2
+  exit 1
+fi
+echo "aidlc $have"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+project=$work/project
+mkdir -p "$project"
+(cd "$project" && git init -q && aidlc config --harness claude --yes >/dev/null)
+
+base_of() {
+  jq -r '[.dependencies[]? | select(test("^core(@|$)") | not) | sub("@.*$"; "")] | first // empty' "$1/.aidlc-plugin/plugin.json"
+}
+
+check_plugin() {
+  local dir=$1 base with=()
+  base=$(base_of "$dir")
+  if [ -n "$base" ]; then
+    with=(--with "$root/plugins/$base")
+  fi
+  step "validate $(basename "$dir")"
+  aidlc plugin validate "$dir" ${with[@]+"${with[@]}"}
+  step "compose $(basename "$dir")"
+  aidlc plugin test "$dir" --install "$project" --harness claude ${with[@]+"${with[@]}"} --json >"$work/compose.json"
+  jq -e '.valid and (.drops | length == 0) and .idempotent and .graph.compiled
+         and (.graph.missingStages | length == 0) and (.graph.missingScopes | length == 0)' \
+    "$work/compose.json" >/dev/null || { jq . "$work/compose.json" >&2; exit 1; }
+  jq -r '"composed \(.composedFiles | length) files, changed \(.changedFiles | length), drops 0"' "$work/compose.json"
+}
+
+for manifest in plugins/*/.aidlc-plugin/plugin.json; do
+  [ -f "$manifest" ] || continue
+  dir=$root/${manifest%/.aidlc-plugin/plugin.json}
+  [ -z "$(base_of "$dir")" ] && check_plugin "$dir"
+done
+for manifest in plugins/*/.aidlc-plugin/plugin.json; do
+  [ -f "$manifest" ] || continue
+  dir=$root/${manifest%/.aidlc-plugin/plugin.json}
+  [ -n "$(base_of "$dir")" ] && check_plugin "$dir"
+done
+
+if compgen -G "plugins/*/tests/*.test.ts" >/dev/null; then
+  step "plugin tests"
+  bun test plugins
+fi
+
+for mod in examples/*/go.mod; do
+  [ -f "$mod" ] || continue
+  dir=${mod%/go.mod}
+  step "go checks in $dir"
+  (
+    cd "$dir"
+    unformatted=$(gofmt -l .)
+    [ -z "$unformatted" ] || { echo "gofmt: $unformatted" >&2; exit 1; }
+    go vet ./...
+    go build ./...
+    go test -race -cover ./...
+    go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+  )
+done
+
+step "ok"

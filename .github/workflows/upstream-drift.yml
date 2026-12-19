@@ -1,0 +1,27 @@
+name: Upstream drift
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-latest:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ENGINE_VERSION: latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - name: Install the newest engine release
+        run: |
+          bin/install-engine
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Verify against it
+        run: bin/verify

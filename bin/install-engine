@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+version=${ENGINE_VERSION:-$(cat "$root/.engine-version")}
+if [ "$version" = latest ]; then
+  url=https://github.com/awslabs/aidlc-workflows/releases/latest/download/install.sh
+  args=(--yes)
+else
+  url=https://github.com/awslabs/aidlc-workflows/releases/download/v$version/install.sh
+  args=(--version "$version" --yes)
+fi
+tmp=$(mktemp -d)
+curl -fsSL "$url" -o "$tmp/install.sh"
+sh "$tmp/install.sh" "${args[@]}"
