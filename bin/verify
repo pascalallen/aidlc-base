@@ -33,7 +33,7 @@ check_plugin() {
   step "validate $(basename "$dir")"
   aidlc plugin validate "$dir" ${with[@]+"${with[@]}"}
   step "compose $(basename "$dir")"
-  aidlc plugin test "$dir" --install "$project" --harness claude ${with[@]+"${with[@]}"} --json >"$work/compose.json"
+  aidlc plugin test "$dir" --install "$project" --harness claude ${with[@]+"${with[@]}"} --json >"$work/compose.json" || true
   jq -e '.valid and (.drops | length == 0) and .idempotent and .graph.compiled
          and (.graph.missingStages | length == 0) and (.graph.missingScopes | length == 0)' \
     "$work/compose.json" >/dev/null || { jq . "$work/compose.json" >&2; exit 1; }
