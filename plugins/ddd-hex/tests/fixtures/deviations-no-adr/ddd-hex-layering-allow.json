@@ -1,1 +1,0 @@
-{ "deviations": [ { "from": "internal/app/application/**", "import": "example.com/m/internal/app/infrastructure/messaging", "adr": "docs/adr/0009-missing.md", "reason": "handlers dispatch through the in-process bus" } ] }

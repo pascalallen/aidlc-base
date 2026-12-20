@@ -1,1 +1,0 @@
-{ "deviations": [ { "from": "internal/app/application/**", "import": "example.com/m/internal/app/infrastructure/messaging", "adr": "docs/adr/0002-buses.md", "reason": "bus" }, { "from": "internal/app/application/**", "import": "example.com/m/internal/app/infrastructure/store", "adr": "docs/adr/0002-buses.md", "reason": "stale entry" } ] }
