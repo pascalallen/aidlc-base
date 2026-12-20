@@ -4,9 +4,10 @@ A base plugin and an example product factory for the AI-Driven Development Life 
 
 [![CI](https://github.com/pascalallen/aidlc-base/actions/workflows/ci.yml/badge.svg)](https://github.com/pascalallen/aidlc-base/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/pascalallen/aidlc-base?sort=semver)](https://github.com/pascalallen/aidlc-base/releases)
 [![Engine 2.12.0](https://img.shields.io/badge/engine-2.12.0-informational.svg)](.engine-version)
 
-<!-- preview -->
+![A one-minute explainer: AI plans and people decide; the Base adds architecture rules to the engine, a Factory adds one product's stack, and together they build a product](docs/preview.gif)
 
 Statements about the engine in this document were checked against engine 2.12.0.
 
@@ -97,6 +98,21 @@ You need the pinned engine and a project that uses the Claude Code harness.
 3. Replace the stack, vocabulary and default scope with your product's. Leave out anything the Base already says.
 4. Run `aidlc plugin validate plugins/<your-product>-factory --with plugins/ddd-hex` and fix every finding.
 5. Run `bin/verify`, which composes the Base and then the Factory and fails on any dropped contribution.
+6. Compose both into a project, Base first. The Factory's sync composes only when its Base is visible as an installed plugin, so point `CLAUDE_PLUGIN_ROOT` at the Base's build directory for that one command:
+
+   ```bash
+   aidlc plugin build claude /tmp/factory-dist --plugin-root /path/to/aidlc-base/plugins/<your-product>-factory
+   aidlc engine plugin sync --plugin-root /tmp/ddd-hex-dist
+   CLAUDE_PLUGIN_ROOT=/tmp/ddd-hex-dist aidlc engine plugin sync --plugin-root /tmp/factory-dist
+   ```
+
+   Without it the engine holds the Factory and says its Base is not installed (checked on engine 2.12.0).
+
+## The Demo
+
+[`examples/waitlist/`](examples/waitlist/) is a Go waitlist service the engine built through the Base and the Factory in one real run: 28 turns, nine approved stages, changes requested at three Gates. Its README says plainly who replied at the Gates, what was edited by hand and what review found; the engine's full record of the run is committed beside the code.
+
+An independent review ran it against PostgreSQL, including 60 simultaneous joins on a Waitlist with capacity 5 (5 accepted) and 200 joins with concurrent promotions (positions without gaps), and found no wrong behaviour.
 
 ## Repository layout
 
