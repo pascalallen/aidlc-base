@@ -1,1 +1,0 @@
-{ "deviations": [ { "from": "internal/app/application/**/*_test.go", "import": "example.com/m/internal/app/infrastructure/store", "adr": "docs/adr/0002-buses.md", "reason": "integration tests use the real store" } ] }

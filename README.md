@@ -94,7 +94,7 @@ You need the pinned engine and a project that uses the Claude Code harness.
 [`plugins/waitlist-factory/`](plugins/waitlist-factory/) is the worked example.
 
 1. Copy the example directory to `plugins/<your-product>-factory/` and rename the plugin to match its directory. Do not start the name with `aidlc`.
-2. In `.aidlc-plugin/plugin.json`, depend on the Base by range, for example `ddd-hex@^0.2.0`, never by path.
+2. In `.aidlc-plugin/plugin.json`, depend on the Base by range, for example `ddd-hex@^0.1.0`, never by path.
 3. Replace the stack, vocabulary and default scope with your product's. Leave out anything the Base already says.
 4. Run `aidlc plugin validate plugins/<your-product>-factory --with plugins/ddd-hex` and fix every finding.
 5. Run `bin/verify`, which composes the Base and then the Factory and fails on any dropped contribution.
