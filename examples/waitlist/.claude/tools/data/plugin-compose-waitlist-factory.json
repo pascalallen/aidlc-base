@@ -1,7 +1,0 @@
-{
-  "schemaVersion": 1,
-  "name": "waitlist-factory",
-  "version": "0.1.0",
-  "sourceHash": "sha256:3e67fb2e2b7985942a07e76c23530fa7cbd9ab5eb86ac3a4730314f8d86819f6",
-  "base": "ddd-hex"
-}

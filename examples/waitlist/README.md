@@ -31,8 +31,16 @@ The AI-DLC engine built it, with the `ddd-hex` Base and the `waitlist-factory` F
   2. Domain design (turn 8): a promotion replies with no data; the join time comes from a clock port after the lock; one transaction per command, with events dispatched after commit; times are UTC; a malformed identity is 404; Create raises `WaitlistCreated`.
   3. Domain design (turn 9): a join returns only the new Entry's identity; join times are strictly increasing; fixes to wording.
 - **Pause.** At code generation the headless session could not run `go`, `gofmt`, `docker compose` or `bin/*`. The owner approved exactly those four command patterns for this run. From turn 26 the session was launched with them allowed.
-- **Hand edits.** Only one: `chmod +x bin/*`, because the session was not allowed to run `chmod`. No line of generated code was edited by hand.
+- **Hand edits.** Two. `chmod +x bin/*`, because the session was not allowed to run `chmod`. And after review, the two published ports in `docker-compose.yml` were bound to `127.0.0.1`; as generated they were open to the local network with a committed development password. The two assertions in `cmd/waitlist/packaging_test.go` that pin those port strings were updated to match. No other line of generated Go was edited by hand.
 - **Changes to the record.** In `aidlc/`, two absolute paths in the audit shard started with the home directory. That prefix was replaced with `<home>`. A third path in the shard is cut short at `/Users/` and was left as written. The audit shard was renamed from a name made from this machine's host name to `demo-9fde729c882e.md`. The engine reads every `audit/*.md`, so the record stays readable, and `aidlc doctor` reports 0 problems after the change. Nothing else in the record was changed.
+
+- **What is not committed.** The engine's own harness files, which `aidlc config --harness claude` writes to `.claude/` (about 320,000 lines), are left out of git. The setup commands above write them again, with both plugins composed.
+
+## What review found
+
+An independent review ran the service against PostgreSQL: the full HTTP flow on an empty volume, 60 simultaneous joins at capacity 5 (5 accepted), 60 simultaneous joins with one email (1 accepted), and 200 joins with 10 concurrent promotions (positions without gaps, join times strictly increasing). It found no wrong behaviour. It found one deviation from the Base, left as generated:
+
+- The in-memory adapters live in `internal/waitlist/application/inmemory/` and only tests import them. The Base says every port's adapter belongs in infrastructure, and it also says to test the domain and application layers with in-memory adapters, without saying where those live. The engine chose the application layer, the choice was accepted at a Gate, and no ADR records it. The layering Sensor checks imports, so it does not catch this. The gap is in the Base's rules and is tracked in [#17](https://github.com/pascalallen/aidlc-base/issues/17).
 
 ## Reading the record
 

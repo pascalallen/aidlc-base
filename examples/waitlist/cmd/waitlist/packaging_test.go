@@ -49,8 +49,8 @@ func TestPackaging(t *testing.T) {
 	t.Run("publishes the service on host port 18080 and PostgreSQL on host port 15432", func(t *testing.T) {
 		compose := readFile(t, "docker-compose.yml")
 
-		assert.Contains(t, compose, `"18080:8080"`)
-		assert.Contains(t, compose, `"15432:5432"`)
+		assert.Contains(t, compose, `"127.0.0.1:18080:8080"`)
+		assert.Contains(t, compose, `"127.0.0.1:15432:5432"`)
 	})
 
 	t.Run("takes the service's database address and listen address from the environment", func(t *testing.T) {
