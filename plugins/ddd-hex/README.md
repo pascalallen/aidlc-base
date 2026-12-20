@@ -23,6 +23,25 @@ It also ships:
 - `tools/aidlc-sensor-layering.ts` and `sensors/aidlc-layering.md`: the layering Sensor. It reads Go and TypeScript/JavaScript imports, infers layers from directory names (ADR 0003) and, with `--root <dir>`, scans a tree and exits 1 on any finding or when it finds no layer directories. Its tests run with `bun test plugins`.
 - `knowledge/aidlc-architect-agent/` and `knowledge/aidlc-developer-agent/`: strategic design, aggregate design, ports and adapters, CQRS without event sourcing, layering, and a worked example. They add to the engine's own `ddd-patterns.md` and do not restate it.
 
+## Existing code
+
+Code already laid out in `domain`, `application` and `infrastructure` may import against the direction on purpose. Record each such import in `ddd-hex-layering-allow.json` in the project directory, with the ADR that records the trade-off:
+
+```json
+{
+  "deviations": [
+    {
+      "from": "internal/app/application/**",
+      "import": "example.com/m/internal/app/infrastructure/messaging",
+      "adr": "docs/adr/0002-buses.md",
+      "reason": "handlers dispatch through the in-process bus"
+    }
+  ]
+}
+```
+
+`from` is a path glob over the importing file, `import` an import prefix matched on a path-segment boundary, `adr` a file that must exist and `reason` required text. The sensor and the `--root` check move matching findings to `allowed` and report `allowed_count`. Entries outside the scanned root are not judged unused. Keep an in-memory fake for a port in the test files beside its test, or in a test-support package inside the layer that declares the port, imported only by test files; never in infrastructure. A malformed file, an entry citing a missing ADR, and, in a `--root` scan, an entry that matched nothing all fail the run. Without the file nothing changes. See ADR 0004.
+
 ## Compose it
 
 Install it into a project that already runs the engine, then sync:
@@ -38,7 +57,7 @@ Install the built plugin through the harness's plugin store; its session hook co
 A Factory depends on it by range and adds only what is specific to its product:
 
 ```json
-"dependencies": ["core@>=2.12.0 <3.0.0", "ddd-hex@^0.1.0"]
+"dependencies": ["core@>=2.12.0 <3.0.0", "ddd-hex@^0.2.0"]
 ```
 
 ## Engine range

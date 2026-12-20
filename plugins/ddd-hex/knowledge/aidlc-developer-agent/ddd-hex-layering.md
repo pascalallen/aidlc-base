@@ -14,6 +14,24 @@ This applies to new Units and to code already laid out in these layers. In exist
 
 The layer of a file is visible in its path through a `domain`, `application` or `infrastructure` directory, so a script can check the import direction from paths alone.
 
+## Recorded deviations
+
+Code already laid out in these layers may import against the direction on purpose. Accept such an import only when `ddd-hex-layering-allow.json`, in the project directory, lists it:
+
+```json
+{ "deviations": [ { "from": "internal/app/application/**", "import": "example.com/m/internal/app/infrastructure/messaging", "adr": "docs/adr/0002-buses.md", "reason": "handlers dispatch through the in-process bus" } ] }
+```
+
+- `from` is a path glob over the importing file, `import` an import prefix that matches on a path-segment boundary, `adr` a file that exists, `reason` non-empty text.
+- A new deviation needs its ADR in the same change. Never widen an entry to make new code pass.
+- The layering check reports allowed imports apart from findings, and fails on an entry that matched nothing in a scan of the tree, so delete an entry when its imports are gone.
+
+## Test-only adapters
+
+- Keep an in-memory fake for a port in the test files beside the test that uses it.
+- Share a fake across packages from a test-support package inside the layer that declares the port (application for application ports, domain for repository interfaces). Only test files import it; never put a fake in infrastructure or import it from non-test code.
+- A test file is judged by the layer of its directory like any other file. An application test that needs a real adapter is an integration test: place it under infrastructure, or cover it with a deviation and its ADR.
+
 ## Signatures
 
 - Domain and application signatures use domain types, plain values and the language's standard types. A request object, a row, a client or a framework context never appears in them.

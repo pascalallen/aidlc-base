@@ -15,7 +15,7 @@ It restates nothing the Base says about layers, aggregates or CQRS.
 ## Depends on the Base
 
 ```json
-"dependencies": ["core@>=2.12.0 <3.0.0", "ddd-hex@^0.1.0"]
+"dependencies": ["core@>=2.12.0 <3.0.0", "ddd-hex@^0.2.0"]
 ```
 
 The Factory's fragments use a higher `order` than the Base's, so on `code-generation` and `build-and-test` the Base's text comes first and the Factory's follows.
