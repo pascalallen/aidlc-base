@@ -392,7 +392,23 @@ const report = (outcome: Outcome): void => {
   process.stdout.write(`${JSON.stringify(result)}\n`);
 };
 
-const settle = (found: Finding[], layered: number, scanning: boolean, reasonIfEmpty?: string): Outcome => {
+const GLOB_CHARS = /[*?[\]{}!]/;
+
+const under = (path: string, parent: string): boolean => path === parent || path.startsWith(`${parent}/`);
+
+export function inScope(deviation: Deviation, project: string, scanRoot: string): boolean {
+  const literal: string[] = [];
+  for (const segment of deviation.from.split("/")) {
+    if (GLOB_CHARS.test(segment)) break;
+    literal.push(segment);
+  }
+  const prefix = canonical(resolve(project, literal.join("/")));
+  const root = canonical(resolve(scanRoot));
+  return under(prefix, root) || under(root, prefix);
+}
+
+const settle = (found: Finding[], layered: number, scanRoot: string | null, reasonIfEmpty?: string): Outcome => {
+  const scanning = scanRoot !== null;
   const project = canonical(process.cwd());
   const allowance = layered > 0 || scanning ? loadAllowance(project) : null;
   const judged = judge(found, project, allowance);
@@ -401,7 +417,9 @@ const settle = (found: Finding[], layered: number, scanning: boolean, reasonIfEm
   const reason = allowance?.invalid ?? reasonIfEmpty;
   if (reason) outcome.reason = reason;
   if (scanning && allowance) {
-    outcome.unused = allowance.deviations.filter((d) => adrExists(project, d.adr) && !judged.used.has(d));
+    outcome.unused = allowance.deviations.filter(
+      (d) => adrExists(project, d.adr) && !judged.used.has(d) && inScope(d, project, scanRoot as string),
+    );
   }
   return outcome;
 };
@@ -419,7 +437,7 @@ export function main(argv: string[]): void {
     const findings = checked.flatMap((c) => c.findings);
     const layered = checked.filter((c) => c.layered).length;
     const empty = layered === 0 ? "no layer directories (domain, application, infrastructure) were found under the root" : undefined;
-    const outcome = settle(findings, layered, true, empty);
+    const outcome = settle(findings, layered, flags.root, empty);
     report(outcome);
     if (outcome.findings.length > 0 || outcome.reason !== undefined || (outcome.unused?.length ?? 0) > 0) process.exitCode = 1;
     return;
@@ -433,7 +451,7 @@ export function main(argv: string[]): void {
     return;
   }
   const checked = checkSource(flags.filePath, readFileSync(flags.filePath, "utf-8"), process.cwd());
-  report(settle(checked.findings, checked.layered ? 1 : 0, false));
+  report(settle(checked.findings, checked.layered ? 1 : 0, null));
 }
 
 if (import.meta.main) main(process.argv.slice(2));

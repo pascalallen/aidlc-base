@@ -40,7 +40,7 @@ Code already laid out in `domain`, `application` and `infrastructure` may import
 }
 ```
 
-`from` is a path glob over the importing file, `import` an import prefix matched on a path-segment boundary, `adr` a file that must exist and `reason` required text. The sensor and the `--root` check move matching findings to `allowed` and report `allowed_count`. A malformed file, an entry citing a missing ADR, and, in a `--root` scan, an entry that matched nothing all fail the run. Without the file nothing changes. See ADR 0004.
+`from` is a path glob over the importing file, `import` an import prefix matched on a path-segment boundary, `adr` a file that must exist and `reason` required text. The sensor and the `--root` check move matching findings to `allowed` and report `allowed_count`. Entries outside the scanned root are not judged unused. Keep an in-memory fake for a port in the test files beside its test, or in a test-support package inside the layer that declares the port, imported only by test files; never in infrastructure. A malformed file, an entry citing a missing ADR, and, in a `--root` scan, an entry that matched nothing all fail the run. Without the file nothing changes. See ADR 0004.
 
 ## Compose it
 

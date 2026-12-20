@@ -506,6 +506,55 @@ describe("recorded layer deviations over a root", () => {
     expect(result.unused?.[0].import).toBe("example.com/m/internal/app/infrastructure/store");
   });
 
+  it("judges an entry unused only inside the root being scanned", () => {
+    for (const root of ["a", "b"]) {
+      const { status, result } = inFixture("deviations-roots", "--root", root);
+      expect(status).toBe(0);
+      expect(result.pass).toBe(true);
+      expect(result.unused).toEqual([]);
+      expect(result.allowed_count).toBe(1);
+    }
+  });
+
+  it("still fails a stale entry that lies inside the scanned root", () => {
+    const a = inFixture("deviations-roots-stale", "--root", "a");
+    expect(a.status).toBe(1);
+    expect(a.result.unused).toHaveLength(1);
+    expect(a.result.unused?.[0].import).toBe("example.com/m/internal/app/infrastructure/store");
+    const b = inFixture("deviations-roots-stale", "--root", "b");
+    expect(b.status).toBe(0);
+    expect(b.result.unused).toEqual([]);
+  });
+
+  it("does not accept an ADR path that escapes the project directory", () => {
+    const { status, result } = scan("deviations-adr-escape");
+    expect(status).toBe(1);
+    expect(result.findings.some((f) => f.rule === "deviation cites a missing ADR")).toBe(true);
+    expect(result.allowed_count).toBe(0);
+  });
+
+  it("does not accept an ADR path that is a directory", () => {
+    const { status, result } = scan("deviations-adr-dir");
+    expect(status).toBe(1);
+    expect(result.findings.some((f) => f.rule === "deviation cites a missing ADR")).toBe(true);
+    expect(result.allowed_count).toBe(0);
+  });
+
+  it("fails an entry with an unknown key and names the key", () => {
+    const { status, result } = scan("deviations-entry-key");
+    expect(status).toBe(1);
+    expect(result.pass).toBe(false);
+    expect(result.reason).toContain("note");
+  });
+
+  it("does not let an entry allow a file in a scan root outside the working directory", () => {
+    const { status, result } = inFixture("deviations-outside", "--root", "../deviations-scope");
+    expect(status).toBe(1);
+    expect(result.allowed_count).toBe(0);
+    expect(result.findings_count).toBeGreaterThan(0);
+    expect(result.unused).toEqual([]);
+  });
+
   it("changes nothing when there is no allow file", () => {
     const withFile = scan("deviations-scope").result;
     const r = run("--root", "violations");

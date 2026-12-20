@@ -28,7 +28,8 @@ Code already laid out in these layers may import against the direction on purpos
 
 ## Test-only adapters
 
-- Keep in-memory fakes in test files or in a test-support package under infrastructure, never in a non-test application or domain package.
+- Keep an in-memory fake for a port in the test files beside the test that uses it.
+- Share a fake across packages from a test-support package inside the layer that declares the port (application for application ports, domain for repository interfaces). Only test files import it; never put a fake in infrastructure or import it from non-test code.
 - A test file is judged by the layer of its directory like any other file. An application test that needs a real adapter is an integration test: place it under infrastructure, or cover it with a deviation and its ADR.
 
 ## Signatures
