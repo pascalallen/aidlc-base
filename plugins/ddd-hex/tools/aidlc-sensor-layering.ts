@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { posix } from "node:path";
+import { posix, resolve, sep } from "node:path";
 
 type Layer = "domain" | "application" | "infrastructure";
 
@@ -8,6 +8,22 @@ interface Finding {
   line: number;
   import: string;
   rule: string;
+}
+
+interface Deviation {
+  from: string;
+  import: string;
+  adr: string;
+  reason: string;
+}
+
+interface Allowance {
+  deviations: Deviation[];
+  invalid?: string;
+}
+
+interface Allowed extends Finding {
+  adr: string;
 }
 
 interface Specifier {
@@ -241,6 +257,89 @@ export function checkSource(file: string, source: string, root: string): Checked
   return { layered: true, findings };
 }
 
+const ALLOW_FILE = "ddd-hex-layering-allow.json";
+const ENTRY_KEYS = ["from", "import", "adr", "reason"] as const;
+
+const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
+
+const adrExists = (project: string, adr: string): boolean => {
+  const target = resolve(project, adr);
+  if (target !== project && !target.startsWith(project + sep)) return false;
+  try {
+    return statSync(target).isFile();
+  } catch {
+    return false;
+  }
+};
+
+export function loadAllowance(project: string): Allowance | null {
+  const path = resolve(project, ALLOW_FILE);
+  if (!existsSync(path)) return null;
+  const invalid = (why: string): Allowance => ({ deviations: [], invalid: `${ALLOW_FILE} is invalid: ${why}` });
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, "utf-8"));
+  } catch (error) {
+    return invalid(`not valid JSON (${(error as Error).message})`);
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return invalid("the top level must be an object");
+  const record = parsed as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (key !== "deviations") return invalid(`unknown top-level key "${key}"`);
+  }
+  if (!Array.isArray(record.deviations)) return invalid('"deviations" must be an array');
+  const deviations: Deviation[] = [];
+  for (const [index, entry] of record.deviations.entries()) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return invalid(`deviation ${index} must be an object`);
+    const fields = entry as Record<string, unknown>;
+    for (const key of Object.keys(fields)) {
+      if (!(ENTRY_KEYS as readonly string[]).includes(key)) return invalid(`deviation ${index} has unknown key "${key}"`);
+    }
+    for (const key of ENTRY_KEYS) {
+      if (!isText(fields[key])) return invalid(`deviation ${index} needs a non-empty text "${key}"`);
+    }
+    deviations.push({ from: fields.from as string, import: fields.import as string, adr: fields.adr as string, reason: fields.reason as string });
+  }
+  return { deviations };
+}
+
+const onBoundary = (value: string, prefix: string): boolean => value === prefix || value.startsWith(`${prefix}/`);
+
+const isRelativeSpec = (spec: string): boolean => spec === "." || spec === ".." || spec.startsWith("./") || spec.startsWith("../");
+
+export interface Judged {
+  findings: Finding[];
+  allowed: Allowed[];
+  used: Set<Deviation>;
+}
+
+export function judge(findings: Finding[], project: string, allowance: Allowance | null): Judged {
+  const used = new Set<Deviation>();
+  if (!allowance) return { findings, allowed: [], used };
+  const usable = allowance.deviations.filter((d) => adrExists(project, d.adr));
+  const kept: Finding[] = [];
+  const allowed: Allowed[] = [];
+  for (const finding of findings) {
+    const relative = posix.relative(canonical(project), canonical(finding.file));
+    const target = isRelativeSpec(finding.import) ? posix.normalize(posix.join(posix.dirname(relative), finding.import)) : finding.import;
+    const hit = relative.startsWith("../")
+      ? undefined
+      : usable.find((d) => new Bun.Glob(d.from).match(relative) && onBoundary(target, d.import));
+    if (hit) {
+      used.add(hit);
+      allowed.push({ ...finding, adr: hit.adr });
+    } else {
+      kept.push(finding);
+    }
+  }
+  return { findings: kept, allowed, used };
+}
+
+const missingAdrFindings = (project: string, allowance: Allowance | null): Finding[] =>
+  (allowance?.deviations ?? [])
+    .filter((d) => !adrExists(project, d.adr))
+    .map((d) => ({ file: normalize(resolve(project, ALLOW_FILE)), line: 0, import: d.import, rule: "deviation cites a missing ADR" }));
+
 function walk(dir: string, out: string[]): void {
   const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   for (const entry of entries) {
@@ -269,10 +368,42 @@ const fail = (message: string): void => {
   process.exitCode = 1;
 };
 
-const report = (findings: Finding[], layered: number, reason?: string): void => {
-  const pass = findings.length === 0 && reason === undefined;
-  const result = { pass, findings_count: findings.length, layered_files: layered, ...(reason ? { reason } : {}), findings };
+interface Outcome {
+  findings: Finding[];
+  allowed: Allowed[];
+  layered: number;
+  reason?: string;
+  unused?: Deviation[];
+}
+
+const report = (outcome: Outcome): void => {
+  const { findings, allowed, layered, reason, unused } = outcome;
+  const pass = findings.length === 0 && reason === undefined && (unused?.length ?? 0) === 0;
+  const result = {
+    pass,
+    findings_count: findings.length,
+    allowed_count: allowed.length,
+    layered_files: layered,
+    ...(reason ? { reason } : {}),
+    findings,
+    allowed,
+    ...(unused ? { unused } : {}),
+  };
   process.stdout.write(`${JSON.stringify(result)}\n`);
+};
+
+const settle = (found: Finding[], layered: number, scanning: boolean, reasonIfEmpty?: string): Outcome => {
+  const project = canonical(process.cwd());
+  const allowance = layered > 0 || scanning ? loadAllowance(project) : null;
+  const judged = judge(found, project, allowance);
+  const own = missingAdrFindings(project, allowance);
+  const outcome: Outcome = { findings: [...own, ...judged.findings], allowed: judged.allowed, layered };
+  const reason = allowance?.invalid ?? reasonIfEmpty;
+  if (reason) outcome.reason = reason;
+  if (scanning && allowance) {
+    outcome.unused = allowance.deviations.filter((d) => adrExists(project, d.adr) && !judged.used.has(d));
+  }
+  return outcome;
 };
 
 export function main(argv: string[]): void {
@@ -287,9 +418,10 @@ export function main(argv: string[]): void {
     const checked = files.map((file) => checkSource(file, readFileSync(file, "utf-8"), flags.root as string));
     const findings = checked.flatMap((c) => c.findings);
     const layered = checked.filter((c) => c.layered).length;
-    const reason = layered === 0 ? "no layer directories (domain, application, infrastructure) were found under the root" : undefined;
-    report(findings, layered, reason);
-    if (findings.length > 0 || reason !== undefined) process.exitCode = 1;
+    const empty = layered === 0 ? "no layer directories (domain, application, infrastructure) were found under the root" : undefined;
+    const outcome = settle(findings, layered, true, empty);
+    report(outcome);
+    if (outcome.findings.length > 0 || outcome.reason !== undefined || (outcome.unused?.length ?? 0) > 0) process.exitCode = 1;
     return;
   }
   if (!flags.filePath) {
@@ -297,11 +429,11 @@ export function main(argv: string[]): void {
     return;
   }
   if (!existsSync(flags.filePath) || !statSync(flags.filePath).isFile()) {
-    report([], 0);
+    report({ findings: [], allowed: [], layered: 0 });
     return;
   }
   const checked = checkSource(flags.filePath, readFileSync(flags.filePath, "utf-8"), process.cwd());
-  report(checked.findings, checked.layered ? 1 : 0);
+  report(settle(checked.findings, checked.layered ? 1 : 0, false));
 }
 
 if (import.meta.main) main(process.argv.slice(2));

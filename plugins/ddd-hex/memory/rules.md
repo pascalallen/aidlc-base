@@ -7,6 +7,9 @@
 - Let domain import only itself, the language's standard library, and the domain libraries the project's own rules name.
 - Name a library as a domain library only when it is small, pure and does no I/O, such as one for identifiers or decimals; never name a framework or anything that reaches a network, disk, clock or process.
 - Never import a framework, driver, transport, persistence or messaging library in the domain or application layer.
+- In code already laid out in these layers, accept an import against the direction only when `ddd-hex-layering-allow.json` lists it with an ADR that records the trade-off; add a new deviation with its ADR in the same change, and never widen an entry to make new code pass.
+- Keep test-only adapters (in-memory fakes) in test files or in a test-support package under infrastructure, never in a non-test application or domain package.
+- Judge a test file by the layer of its directory like any other file; an application test that needs a real adapter is an integration test, so place it under infrastructure or cover it with a deviation and its ADR.
 
 ## Domain
 

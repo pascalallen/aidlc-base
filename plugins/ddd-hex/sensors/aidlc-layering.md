@@ -12,6 +12,7 @@ input_schema:
 output_schema:
   pass: boolean
   findings_count: integer
+  allowed_count: integer
   layered_files: integer
   reason: string
   findings:
@@ -19,6 +20,17 @@ output_schema:
       line: number
       import: string
       rule: string
+  allowed:
+    - file: string
+      line: number
+      import: string
+      rule: string
+      adr: string
+  unused:
+    - from: string
+      import: string
+      adr: string
+      reason: string
 timeout_seconds: 30
 ---
 
@@ -28,8 +40,10 @@ ADVISORY. Reads one source file, takes its layer from the nearest directory name
 
 Each finding names the file, the line, the import and the rule broken. The same tool scans a whole tree with `--root <dir>`, which the Build and Test stage runs as the layering check. It exits 1 on any finding, and also when the tree has no layer directories: the result then has `pass: false`, no findings, `layered_files: 0` and a `reason`, so a tree with nothing to check never reads as a pass. Every result carries `layered_files`, the count of files that were in a layer and were checked.
 
+The tool reads `ddd-hex-layering-allow.json` from the working directory, when it exists, in both modes. Each entry has `from` (a path glob over the importing file, relative to the working directory), `import` (an import prefix, matched on a path-segment boundary; a relative import is matched by its resolved project-relative path), `adr` (a file that must exist) and `reason`. A finding an entry matches moves to `allowed`, with its `adr`, and does not fail; `findings_count` counts only the rest and `allowed_count` counts the moved ones. A malformed file gives `pass: false` and a `reason`; an entry whose ADR is missing is a finding on the allow file. In `--root` mode `unused` lists entries that matched nothing and fails the run; in sensor mode it is absent, because one file cannot tell. With no allow file the behaviour is unchanged. ADR 0004.
+
 Layers are inferred from directory names and imports are judged as text. See ADR 0003 for what that gives up.
 
 ## Advisory note
 
-A write-fired sensor is advisory in engine 2.12.0, so a `SENSOR_FAILED` here is reported, not enforced. The `--root` check in Build and Test is what fails a build.
+A write-fired sensor is advisory in engine 2.12.0 (extra output keys such as `allowed` and `unused` are accepted and land in the detail file, checked against 2.12.0), so a `SENSOR_FAILED` here is reported, not enforced. The `--root` check in Build and Test is what fails a build.

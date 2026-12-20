@@ -377,3 +377,179 @@ describe("layering sensor argv contract", () => {
     expect(r.stdout.trim().split("\n")).toHaveLength(1);
   });
 });
+
+interface Deviation {
+  file: string;
+  line: number;
+  import: string;
+  rule: string;
+  adr?: string;
+}
+
+interface DeviationResult {
+  pass: boolean;
+  findings_count: number;
+  allowed_count: number;
+  layered_files: number;
+  reason?: string;
+  findings: Deviation[];
+  allowed: Deviation[];
+  unused?: Array<{ from: string; import: string; adr: string; reason: string }>;
+}
+
+const inFixture = (name: string, ...args: string[]): { status: number | null; result: DeviationResult } => {
+  const r = runIn(join(fixtures, name), ...args);
+  return { status: r.status, result: r.result as unknown as DeviationResult };
+};
+
+const scan = (name: string) => inFixture(name, "--root", ".");
+const sensor = (name: string, file: string) => inFixture(name, "--stage", "code-generation", "--file-path", join(fixtures, name, file));
+
+const messaging = "example.com/m/internal/app/infrastructure/messaging";
+
+describe("recorded layer deviations over a root", () => {
+  it("allows a listed import from a matching file and passes the run", () => {
+    const { status, result } = scan("deviations-ok");
+    expect(status).toBe(0);
+    expect(result.pass).toBe(true);
+    expect(result.findings_count).toBe(0);
+    expect(result.allowed_count).toBe(2);
+    expect(result.allowed.map((a) => a.import).sort()).toEqual([messaging, `${messaging}/bus`]);
+    expect(result.allowed[0].adr).toBe("docs/adr/0002-buses.md");
+    expect(result.allowed[0].rule).toBe("application must not import infrastructure");
+    expect(result.unused).toEqual([]);
+  });
+
+  it("still fails the same import from a file outside the entry's from glob", () => {
+    const { status, result } = scan("deviations-scope");
+    expect(status).toBe(1);
+    expect(result.pass).toBe(false);
+    expect(result.findings.map((f) => f.file).some((f) => f.includes("internal/other/application/place.go"))).toBe(true);
+    expect(result.allowed.map((f) => f.file).every((f) => f.includes("internal/app/application/place.go"))).toBe(true);
+  });
+
+  it("still fails an import that only shares a prefix without a segment boundary", () => {
+    const { result } = scan("deviations-scope");
+    expect(result.findings.map((f) => f.import)).toContain(`${messaging}x`);
+    expect(result.allowed.map((f) => f.import)).not.toContain(`${messaging}x`);
+    expect(result.findings_count).toBe(2);
+    expect(result.allowed_count).toBe(1);
+  });
+
+  it("lets a test-file glob allow the import in x_test.go but not in x.go", () => {
+    const { status, result } = scan("deviations-glob");
+    expect(status).toBe(1);
+    expect(result.allowed.map((f) => f.file)).toHaveLength(1);
+    expect(result.allowed[0].file).toContain("place_test.go");
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0].file).toMatch(/place\.go$/);
+  });
+
+  it("matches a relative import by its resolved project-relative path on a segment boundary", () => {
+    const { result } = scan("deviations-relative");
+    expect(result.allowed.map((f) => f.file)).toHaveLength(1);
+    expect(result.allowed[0].file).toContain("place.ts");
+    expect(result.findings.map((f) => f.file)).toHaveLength(1);
+    expect(result.findings[0].file).toContain("near.ts");
+  });
+
+  it("fails an entry whose ADR file is missing and names the allow file", () => {
+    const { status, result } = scan("deviations-no-adr");
+    expect(status).toBe(1);
+    expect(result.pass).toBe(false);
+    const own = result.findings.find((f) => f.rule === "deviation cites a missing ADR");
+    expect(own).toBeDefined();
+    expect(own?.file).toContain("ddd-hex-layering-allow.json");
+    expect(own?.import).toBe(messaging);
+    expect(result.allowed_count).toBe(0);
+    expect(result.findings.some((f) => f.file.includes("place.go"))).toBe(true);
+  });
+
+  it("fails an entry missing reason with a reason", () => {
+    const { status, result } = scan("deviations-no-reason");
+    expect(status).toBe(1);
+    expect(result.pass).toBe(false);
+    expect(result.reason).toContain("ddd-hex-layering-allow.json");
+    expect(result.reason).toContain("reason");
+    expect(result.allowed_count).toBe(0);
+  });
+
+  it("fails an entry whose reason is blank", () => {
+    const { status, result } = scan("deviations-blank-reason");
+    expect(status).toBe(1);
+    expect(result.pass).toBe(false);
+    expect(result.reason).toContain("reason");
+  });
+
+  it("fails an allow file that is not valid JSON with a reason", () => {
+    const { status, result } = scan("deviations-bad-json");
+    expect(status).toBe(1);
+    expect(result.pass).toBe(false);
+    expect(result.reason).toContain("ddd-hex-layering-allow.json");
+    expect(result.reason).toContain("JSON");
+  });
+
+  it("fails an allow file with an unknown top-level key", () => {
+    const { status, result } = scan("deviations-unknown-key");
+    expect(status).toBe(1);
+    expect(result.pass).toBe(false);
+    expect(result.reason).toContain("allow");
+  });
+
+  it("fails a run with an unused entry and lists it in unused", () => {
+    const { status, result } = scan("deviations-unused");
+    expect(status).toBe(1);
+    expect(result.pass).toBe(false);
+    expect(result.findings_count).toBe(0);
+    expect(result.allowed_count).toBe(1);
+    expect(result.unused).toHaveLength(1);
+    expect(result.unused?.[0].import).toBe("example.com/m/internal/app/infrastructure/store");
+  });
+
+  it("changes nothing when there is no allow file", () => {
+    const withFile = scan("deviations-scope").result;
+    const r = run("--root", "violations");
+    expect(r.status).toBe(1);
+    expect(r.result.findings_count).toBeGreaterThan(0);
+    const raw = r.result as unknown as DeviationResult;
+    expect(raw.allowed_count).toBe(0);
+    expect(raw.allowed).toEqual([]);
+    expect("unused" in raw).toBe(false);
+    expect(withFile.findings_count).toBeGreaterThan(0);
+    const clean = run("--root", "clean");
+    expect(clean.status).toBe(0);
+    expect(clean.result.pass).toBe(true);
+    expect("unused" in clean.result).toBe(false);
+  });
+});
+
+describe("recorded layer deviations on one file", () => {
+  it("honours the allow file for an allowed import", () => {
+    const { status, result } = sensor("deviations-ok", "internal/app/application/place.go");
+    expect(status).toBe(0);
+    expect(result.pass).toBe(true);
+    expect(result.findings_count).toBe(0);
+    expect(result.allowed_count).toBe(1);
+  });
+
+  it("still fails an import outside the entry", () => {
+    const { status, result } = sensor("deviations-scope", "internal/other/application/place.go");
+    expect(status).toBe(0);
+    expect(result.pass).toBe(false);
+    expect(result.findings_count).toBe(1);
+    expect(result.allowed_count).toBe(0);
+  });
+
+  it("does not report unused entries", () => {
+    const { result } = sensor("deviations-unused", "internal/app/application/place.go");
+    expect(result.pass).toBe(true);
+    expect("unused" in result).toBe(false);
+  });
+
+  it("reports a malformed allow file as a failing result and not as a crash", () => {
+    const { status, result } = sensor("deviations-bad-json", "internal/app/application/place.go");
+    expect(status).toBe(0);
+    expect(result.pass).toBe(false);
+    expect(result.reason).toContain("ddd-hex-layering-allow.json");
+  });
+});

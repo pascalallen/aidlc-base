@@ -1,0 +1,1 @@
+{ "deviations": [ { "from": "src/application/**", "import": "src/infrastructure/messaging", "adr": "docs/adr/0002-buses.md", "reason": "bus" } ] }
