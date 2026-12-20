@@ -555,6 +555,18 @@ describe("recorded layer deviations over a root", () => {
     expect(result.unused).toEqual([]);
   });
 
+  it("judges an entry that covers the scanned root from above as unused when it never matches", () => {
+    const { status, result } = inFixture("deviations-scope-ancestor", "--root", "internal/app");
+    expect(status).toBe(1);
+    expect(result.unused).toHaveLength(1);
+  });
+
+  it("does not judge an entry whose literal prefix only shares leading characters with the scanned root", () => {
+    const { status, result } = inFixture("deviations-scope-sibling", "--root", "internal/app");
+    expect(status).toBe(0);
+    expect(result.unused).toEqual([]);
+  });
+
   it("changes nothing when there is no allow file", () => {
     const withFile = scan("deviations-scope").result;
     const r = run("--root", "violations");
